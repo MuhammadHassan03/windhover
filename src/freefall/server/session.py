@@ -183,9 +183,10 @@ def slow_local_hint(cfg, platform) -> str:
         local = False
     if not local:
         return ""
-    if platform == "linux":
+    if platform in ("linux", "windows"):
+        client = "Linux" if platform == "linux" else "Windows"
         return (
-            " The model on this computer is too slow for this screenshot size: start the Linux client "
+            f" The model on this computer is too slow for this screenshot size: start the {client} client "
             "with --max-width 1280 to send smaller screenshots, or pick a smaller model."
         )
     return " The model on this computer is too slow: pick a smaller model."

@@ -36,6 +36,15 @@ the bound app), guide (explain, point and draw; the client refuses every
 acting command itself) and drive (needs the app's consent flow, so the
 headless binaries refuse it).
 
+## How often the screen is captured
+
+While the brain plans or acts, a client looks at the screen about every 125 ms
+and 60 ms after each acknowledged action; otherwise once a second. When a
+capture is slow, looks spread out to three times its cost (at most one a
+second), and messages from the brain are handled first. A screen that did not
+change is sent once a second as a heartbeat, without a new JPEG.
+`media.frame.meta` carries `changed_rect`, the area that changed.
+
 ## Linux client
 
 ```

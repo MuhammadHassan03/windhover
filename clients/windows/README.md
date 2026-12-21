@@ -7,8 +7,14 @@ WebSocket like the macOS app does.
 ```
 freefall-windows [--brain ws://127.0.0.1:8765/v1/session] [--text "..."]
                  [--mode dry-run|background|guide] [--private APP] [--seconds N]
+                 [--max-width N]
 freefall-windows --fake ...      # fake backends, any OS: nothing captured or touched
 ```
+
+Screenshots are scaled down so that neither edge is over 1920 px.
+`--max-width N` (320 to 7680) sets another cap: smaller screenshots upload and
+are read sooner, but small text may no longer be legible to the model, so the
+default stays 1920.
 
 Dry-run is the default. Full screen is the default capture scope; `--private
 APP` (the executable name, e.g. `notepad`) binds the session to the topmost

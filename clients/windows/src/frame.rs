@@ -3,6 +3,8 @@
 //! the target's own window captures on black, nothing else), downscaling,
 //! and the 24-bit BGR rows the JPEG encoder takes.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 /// Packed 8-bit BGRA, `width * 4` bytes per row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bgra {
@@ -15,6 +17,18 @@ pub struct Bgra {
 /// can put its pixel coordinates in a different space than the sent frame
 /// (and the brain refuses frames over 16 MP).
 pub const MAX_EDGE: u32 = 1920;
+
+/// The cap this run uses: MAX_EDGE, or `--max-width N`. Smaller screenshots
+/// upload and are read sooner, but small text may no longer be legible.
+static FRAME_EDGE: AtomicU32 = AtomicU32::new(MAX_EDGE);
+
+pub fn frame_edge() -> u32 {
+    FRAME_EDGE.load(Ordering::Relaxed)
+}
+
+pub fn set_frame_edge(edge: u32) {
+    FRAME_EDGE.store(edge, Ordering::Relaxed);
+}
 
 /// Scale down until neither edge is over `max_edge` (box filter, aspect kept).
 pub fn fit(src: Bgra, max_edge: u32) -> Bgra {
@@ -231,6 +245,15 @@ pub fn capture_unavailable(session: Option<u32>, supported: Result<bool, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_frame_edge_defaults_to_1920_and_follows_the_flag() {
+        assert_eq!(frame_edge(), 1920);
+        set_frame_edge(1280);
+        let small = fit(Bgra::black(1920, 1080), frame_edge());
+        set_frame_edge(MAX_EDGE);
+        assert_eq!((small.width, small.height), (1280, 720));
+    }
 
     #[test]
     fn capture_in_session_zero_names_the_session_not_the_windows_version() {

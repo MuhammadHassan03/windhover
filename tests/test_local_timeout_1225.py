@@ -53,7 +53,8 @@ def test_the_pooled_client_uses_it():
 def test_the_hint_names_the_flag_for_a_local_model_on_linux():
     local = Config(provider="ollama:qwen2.5vl:3b")
     assert "--max-width 1280" in slow_local_hint(local, "linux")
-    assert "--max-width" not in slow_local_hint(local, "windows")
+    assert "Windows client with --max-width 1280" in slow_local_hint(local, "windows")
+    assert "--max-width" not in slow_local_hint(local, "macos")
     assert slow_local_hint(local, "macos")
     assert slow_local_hint(Config(provider="openrouter:google/gemini-3.1-flash-lite"), "linux") == ""
     assert slow_local_hint(Config(provider="not a spec"), "linux") == ""

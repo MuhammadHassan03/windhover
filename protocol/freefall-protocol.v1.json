@@ -307,7 +307,7 @@
         "height": {"type": "integer", "minimum": 0},
         "display": {"$ref": "#/$defs/DisplayId"},
         "scale": {"type": "number"},
-        "changed_rect": {"type": "array", "items": {"type": "integer"}, "maxItems": 4},
+        "changed_rect": {"type": "array", "items": {"type": "integer"}, "maxItems": 4, "description": "[x, y, w, h] in frame pixels: the area that differs from the frame sent just before this one, compared on raw pixels before JPEG. [] means nothing changed. Left out when there is nothing to compare with (first frame, new size, new owner); the brain then treats the frame as changed."},
         "region": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
         "windows": {"type": "integer", "minimum": 0},
         "captured": {"type": "number", "description": "When the frame's pixels were captured, on the same client clock as the frame's ts and a command result's at (never later than ts). The brain counts a frame captured after an input's at as showing that input, even when it arrives before the acknowledgement, and never one captured before. Without it the brain counts frames that arrive after the acknowledgement."}

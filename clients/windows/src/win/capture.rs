@@ -335,7 +335,7 @@ impl WinCapture {
     }
 
     fn encode(&mut self, img: Bgra, owner: Option<TargetBinding>) -> Result<Frame, String> {
-        let Bgra { width, height, data } = frame::fit(img, frame::MAX_EDGE);
+        let Bgra { width, height, data } = frame::fit(img, frame::frame_edge());
         let jpeg = &self.jpeg;
         self.differ
             .frame([width, height], data, owner, |data| jpeg.encode(width, height, data))

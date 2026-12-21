@@ -61,10 +61,23 @@ pub fn disclosure(a: &Args) -> String {
 /// Windows backends (Windows only).
 pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let (args, max_width) = match runner::take_max_width(args) {
+        Ok(split) => split,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    if let Some(width) = max_width {
+        frame::set_frame_edge(width);
+    }
     let a = match runner::parse_args(&args) {
         Ok(a) => a,
         Err(e) => {
             eprintln!("{e}");
+            if e.starts_with("usage:") || e.contains("\nusage:") {
+                eprintln!("{}", runner::MAX_WIDTH_USAGE);
+            }
             return 2;
         }
     };

@@ -111,40 +111,7 @@ pub fn with_cause(why: String, cause: Option<String>) -> String {
     }
 }
 
-/// The Linux client's own flag, after the shared ones in `--help`.
-pub const MAX_WIDTH_USAGE: &str = "       [--max-width N]  scale screenshots down to at most N px wide (default 1920; \
-     1280 helps a slow model on this computer, public #1225)";
-
-/// Smallest and largest `--max-width`.
-pub const MAX_WIDTH_RANGE: std::ops::RangeInclusive<u32> = 320..=7680;
-
-/// Take `--max-width N` out of the arguments (the shared parser does not know
-/// it): the rest, and the width when given.
-pub fn take_max_width(args: Vec<String>) -> Result<(Vec<String>, Option<u32>), String> {
-    let mut rest = Vec::with_capacity(args.len());
-    let mut width = None;
-    let mut it = args.into_iter();
-    while let Some(arg) = it.next() {
-        if arg != "--max-width" {
-            rest.push(arg);
-            continue;
-        }
-        let value = it.next().ok_or("--max-width needs a value")?;
-        let w: u32 = value
-            .parse()
-            .ok()
-            .filter(|w| MAX_WIDTH_RANGE.contains(w))
-            .ok_or_else(|| {
-                format!(
-                    "--max-width must be a number from {} to {}",
-                    MAX_WIDTH_RANGE.start(),
-                    MAX_WIDTH_RANGE.end()
-                )
-            })?;
-        width = Some(w);
-    }
-    Ok((rest, width))
-}
+pub use freefall_client_core::runner::{MAX_WIDTH_RANGE, MAX_WIDTH_USAGE, take_max_width};
 
 /// Run against the brain with the real Linux backends.
 pub fn run_real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
@@ -375,33 +342,6 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
-    }
-
-    #[test]
-    fn max_width_is_taken_out_before_the_shared_parser() {
-        // public #1225: a slow local model answers with smaller screenshots.
-        let (rest, width) = take_max_width(s(&["--mode", "guide", "--max-width", "1280", "--text", "hi"])).unwrap();
-        assert_eq!(rest, s(&["--mode", "guide", "--text", "hi"]));
-        assert_eq!(width, Some(1280));
-        assert!(runner::parse_args(&rest).is_ok(), "the shared parser never sees it");
-        let (rest, width) = take_max_width(s(&["--fake"])).unwrap();
-        assert_eq!((rest, width), (s(&["--fake"]), None));
-        // The last one wins, as for the shared flags.
-        assert_eq!(
-            take_max_width(s(&["--max-width", "800", "--max-width", "960"]))
-                .unwrap()
-                .1,
-            Some(960)
-        );
-        for bad in [
-            &["--max-width"][..],
-            &["--max-width", "0"],
-            &["--max-width", "100"],
-            &["--max-width", "wide"],
-        ] {
-            assert!(take_max_width(s(bad)).is_err(), "{bad:?}");
-        }
-        assert!(MAX_WIDTH_USAGE.contains("--max-width"));
     }
 
     #[test]
