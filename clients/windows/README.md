@@ -1,14 +1,14 @@
-# Freefall for Windows
+# Windhover for Windows
 
 The Windows client: the shared Rust core (`../core`) plus real Windows
-backends. One binary, `freefall-windows`, talks to the brain over the loopback
+backends. One binary, `windhover-windows`, talks to the brain over the loopback
 WebSocket like the macOS app does.
 
 ```
-freefall-windows [--brain ws://127.0.0.1:8765/v1/session] [--text "..."]
+windhover-windows [--brain ws://127.0.0.1:8765/v1/session] [--text "..."]
                  [--mode dry-run|background|guide] [--private APP] [--seconds N]
                  [--max-width N]
-freefall-windows --fake ...      # fake backends, any OS: nothing captured or touched
+windhover-windows --fake ...      # fake backends, any OS: nothing captured or touched
 ```
 
 Screenshots are scaled down so that neither edge is over 1920 px.
@@ -37,7 +37,7 @@ Command results and replies go to stdout. The exit status is 0 when the task
 is done, when you stopped it with Esc twice, or when there was no `--text`
 (a connection check); 1 when the brain stopped the task, `--seconds` ran out
 first or the run failed (no brain, for one), with the reason on stderr; 2 for bad arguments, including a blank
-`--text`. The Linux client (`freefall-linux`) shares this runner.
+`--text`. The Linux client (`windhover-linux`) shares this runner.
 
 If every build script fails on Windows with `LNK1104: cannot open file
 ...build_script_build-*.exe`, the checkout path is too long: files under
@@ -68,13 +68,13 @@ the agent) applies while commands run or the agent holds a key or button,
 and not in background or guide mode, as in the macOS app: the rest of the
 batch never runs and held keys are let go.
 
-Esc twice may not reach Freefall while a window running as administrator
+Esc twice may not reach Windhover while a window running as administrator
 has focus: Windows does not pass input meant for an elevated window to a
 non-elevated process's hooks. Click a normal window first, or close the
-terminal running `freefall-windows`. The client says so before the first frame.
+terminal running `windhover-windows`. The client says so before the first frame.
 
 In Background mode, if Windows reports that an element takes no text
-before an insert starts, Freefall waits up to five seconds for a newer
+before an insert starts, Windhover waits up to five seconds for a newer
 frame and an updated or reconfirmed element list. If either is missing,
 the task stops. Otherwise the planner can choose a different field on
 its next turn. The client never automatically resends
@@ -82,7 +82,7 @@ the text. An error during the write still stops the task because some
 text may already have reached the app.
 
 Drive mode needs a consent UI the headless binary does not have, so
-`freefall-windows` refuses `--mode drive` today (TODO in
+`windhover-windows` refuses `--mode drive` today (TODO in
 `clients/core/src/runner.rs`). The drive fixes above are tested with fakes on
 any OS and, on the Windows runner, by `tests/e2e_windows.rs`; none has run on
 a real desktop yet.
@@ -129,20 +129,20 @@ particular apps, Windows versions and display configurations.
 
 ## Packaging
 
-`packaging/build-msi.ps1` builds `Freefall-<version>-x64.msi` (WiX 5, pinned):
+`packaging/build-msi.ps1` builds `Windhover-<version>-x64.msi` (WiX 5, pinned):
 the release client in `bin\` (added to PATH), the python.org Windows
 embeddable Python in `brain\python\` (version and SHA-256 pinned in the
-script), the brain and its dependencies next to it, `freefall-brain.cmd`
-to start it on loopback, and `freefall.cmd`, the Start menu entry. Only
-`bin\` goes on PATH, so `bin\freefall-brain.cmd` runs the brain launcher one
-folder up: `freefall-brain.cmd` (arguments pass through, e.g. `--port 8799`)
-and `freefall-windows` both work by name in a new terminal (public #1105).
+script), the brain and its dependencies next to it, `windhover-brain.cmd`
+to start it on loopback, and `windhover.cmd`, the Start menu entry. Only
+`bin\` goes on PATH, so `bin\windhover-brain.cmd` runs the brain launcher one
+folder up: `windhover-brain.cmd` (arguments pass through, e.g. `--port 8799`)
+and `windhover-windows` both work by name in a new terminal (public #1105).
 
-- **Started by hand.** `freefall-windows` run from a terminal, without
+- **Started by hand.** `windhover-windows` run from a terminal, without
   `--fake`, starts the bundled brain itself when nothing listens at `--brain`
   (public #1213: it used to stop at "connection refused"). It finds the brain
   one folder above its own `bin\` (`brain\python\python.exe`), runs it the
-  way `freefall-brain.cmd` does on the `--brain` port, waits up to a minute
+  way `windhover-brain.cmd` does on the `--brain` port, waits up to a minute
   for it to listen, prints its notes (a missing model key, for one), and
   stops it when the run ends; the brain also exits when the client's pipe to
   it closes. If the brain exits before it listens, never listens, or dies
@@ -160,19 +160,19 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   client acts on nothing the brain sends (no command, element table or
   confirmation reply), and without it the run stops with "brain not
   verified" before any frame. The token never crosses the socket. If another
-  program (not a Freefall brain) holds the asked port, the client starts its
+  program (not a Windhover brain) holds the asked port, the client starts its
   brain on the next free one, up to 10 ports on. A brain started by hand
-  (`freefall-brain.cmd`, no token) is used as it is, and the run prints
+  (`windhover-brain.cmd`, no token) is used as it is, and the run prints
   "brain not verified: this launch did not start the brain".
 
 - **A second launch.** A brain started with a token serves only the
-  Freefall that started it. A second Start menu launch, or
-  `freefall-windows` in a terminal, while that brain runs is refused by
-  it: the client says "another Freefall is running ... Close that Freefall
-  first (on Windows, the "Freefall brain" window on the taskbar)" and exits
-  3, and the Start menu entry prints "Freefall is already running" at once
+  Windhover that started it. A second Start menu launch, or
+  `windhover-windows` in a terminal, while that brain runs is refused by
+  it: the client says "another Windhover is running ... Close that Windhover
+  first (on Windows, the "Windhover brain" window on the taskbar)" and exits
+  3, and the Start menu entry prints "Windhover is already running" at once
   instead of waiting a minute for a second brain that cannot get the port.
-  If the first launch's brain window was closed, `freefall-windows` starts
+  If the first launch's brain window was closed, `windhover-windows` starts
   its own brain with a fresh token.
 
 - **Keys and hosted services.** The brain the client or the Start menu entry
@@ -180,7 +180,7 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   lives on Windows), but runs with `serve --only-named-hosted`: the safety
   check and speech-to-text use a hosted model only when you named one
   (`decider` / `stt` in the brain's config file, `FREEFALL_DECIDER` /
-  `FREEFALL_STT`, or `--decider` / `--stt` to `freefall-brain.cmd`).
+  `FREEFALL_STT`, or `--decider` / `--stt` to `windhover-brain.cmd`).
   Otherwise the safety check is the offline `local` checker and push to talk
   is off, even with `OPENAI_API_KEY` set, and the brain prints a `note:`
   saying so (public #1250). Every run then prints which hosted services the
@@ -189,26 +189,26 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   Anthropic (planner)`. A self-hosted server is named when its
   `FREEFALL_<VENDOR>_BASE_URL` in this shell is not loopback; an
   OpenAI-compatible server without one is named as "set in the brain's
-  config". `freefall-brain.cmd` run by hand does not add the flag.
+  config". `windhover-brain.cmd` run by hand does not add the flag.
 
 - **What a user sees.** The installer shows the license, its progress and a
-  last page that says where Freefall was installed and that it is in the
+  last page that says where Windhover was installed and that it is in the
   Start menu (WiX's UI extension, pinned to the WiX version). The Start menu
-  entry "Freefall" (all users) runs `freefall.cmd`. It first says that the
+  entry "Windhover" (all users) runs `windhover.cmd`. It first says that the
   Windows preview plans each task and shows what it would do, and does not
   click or type yet. It starts the brain in its own minimized window through
-  `freefall-brain.cmd`, unless a brain already answers. It waits up to a
-  minute for the connection check to pass (`freefall-windows --fake` with no
+  `windhover-brain.cmd`, unless a brain already answers. It waits up to a
+  minute for the connection check to pass (`windhover-windows --fake` with no
   task: fake backends, so the check installs no input hooks and captures no
-  screen), then asks for tasks and runs each one with `freefall-windows` in
+  screen), then asks for tasks and runs each one with `windhover-windows` in
   dry-run. `cmd.exe` runs both launchers, so no new program ships for them;
-  the build writes them with CRLF line ends. Apps and features lists Freefall
+  the build writes them with CRLF line ends. Apps and features lists Windhover
   with links to the project and its issues, and removes it.
 - **Package check.** Before installing anything, the `msi` CI job and the
   release job run `scripts/ci/check_msi.py tables` on the built MSI. It reads
-  the MSI's own database and fails unless it ships `freefall.cmd`, both
-  `freefall-brain.cmd` copies, the client, the brain's `python.exe` and
-  `LICENSE.txt`, the Start menu entry running `freefall.cmd`, the PATH entry,
+  the MSI's own database and fails unless it ships `windhover.cmd`, both
+  `windhover-brain.cmd` copies, the client, the brain's `python.exe` and
+  `LICENSE.txt`, the Start menu entry running `windhover.cmd`, the PATH entry,
   the setup pages and the upgrade code. The v0.2.0 MSI had no launchers, no
   Start menu entry and no setup pages (public #1440, #1462). The same script
   runs locally with msitools: `python3 scripts/ci/check_msi.py tables <msi>`.
@@ -221,7 +221,7 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   MSI silently and checks the Apps and features entry (name, version,
   publisher, uninstall command), the Start menu entry and its target, the
   installed files, that the installed brain imports, and, with the PATH a
-  new terminal gets, that `freefall-brain.cmd` and `freefall-windows` are
+  new terminal gets, that `windhover-brain.cmd` and `windhover-windows` are
   found by name and the brain starts by name. Then it uninstalls
   and checks that the entry, the Start menu entry and the folder are gone.
 
@@ -263,7 +263,7 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   wheels (cffi, cryptography, msgpack, pillow, pydantic-core, pywin32,
   rpds-py, websockets). The build prints them; Smart App Control judges those
   by reputation.
-- **Isolated brain:** `freefall-brain.cmd` runs `python.exe -I -B`, so user
+- **Isolated brain:** `windhover-brain.cmd` runs `python.exe -I -B`, so user
   site-packages, `PYTHONPATH` and `PYTHONUSERBASE` cannot load code into it.
 - **No build-machine paths:** the client is built with `--remap-path-prefix`
   for the checkout and the cargo home, pip installs with `--no-compile`,

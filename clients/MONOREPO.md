@@ -1,6 +1,6 @@
-# Freefall repository layout and the Windows and Linux clients
+# Windhover repository layout and the Windows and Linux clients
 
-Freefall has one brain and one client per OS. The brain (Python) plans. Each
+Windhover has one brain and one client per OS. The brain (Python) plans. Each
 client captures the screen, reads accessibility, and acts. They speak one
 protocol, written down in `protocol/` and checked against every
 implementation by tests.
@@ -17,8 +17,8 @@ clients/
   brain/pycompat/          Rust brain: how Python's str and re read text (generated tables, pattern translator)
   brain/gate/              Rust brain, phase 1: the safety gate's deny and key-combination rules
   brain/lines/             Rust brain, phase 2a: the command line grammar, key names and draw lines
-  windows/                 Rust: Windows backends and the freefall-windows binary
-  linux/                   Rust: Linux backends and the freefall-linux binary
+  windows/                 Rust: Windows backends and the windhover-windows binary
+  linux/                   Rust: Linux backends and the windhover-linux binary
   scripts/fake_brain.py    the real brain with the scripted fake model, for client tests
   Cargo.toml, Cargo.lock   Rust workspace, every dependency pinned
 protocol/

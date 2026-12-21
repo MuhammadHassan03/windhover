@@ -1,5 +1,7 @@
 # Contributing
 
+Windhover is a fork of Freefall; what differs, which names stay, and how to take upstream fixes is in [FORK.md](FORK.md).
+
 Thanks for helping. A few rules keep this project safe to run on people's machines.
 
 ## Setup
@@ -25,8 +27,8 @@ Keep Win32 calls behind platform checks. Test event encoding with a fake dispatc
 ## The merge gate: `make ci`
 
 Nothing merges unless `make ci` passes. CI runs the same targets, one job per
-part, on every pull request (macOS and Linux; Windows runs the same pytest and
-cargo commands). It stops at the first problem:
+part, on every pull request (Linux; Windows runs the same pytest and cargo
+commands; the macOS jobs run when started by hand). It stops at the first problem:
 
 | Part | Target | What it checks |
 | --- | --- | --- |
@@ -59,16 +61,11 @@ issue, never the whole job.
 
 ## How we review contributions
 
-Freefall can see your screen and act in your apps, and many people send
+Windhover can see your screen and act in your apps, and many people send
 changes, so every change goes through the same steps:
 
-- **Read by the maintainer.** Every change is reviewed by the maintainer
+- **Read by the owner.** Every change is reviewed by the owner of this fork
   before it lands (`.github/CODEOWNERS`).
-- **Outside pull requests are ported, not merged as they are** (since 15
-  December 2026; the first 16 were merged directly). When we take a change
-  from an outside pull request, we write it into our own tree with its
-  tests, name the pull request in the commit and add its author as a
-  co-author (`Co-authored-by`), so you keep the credit.
 - **The merge gate.** `make ci` must pass: lint, every test (offline, no
   real screen or input), and the security checks above (secret scan on the
   full history, known-vulnerability audit of every pinned dependency,
@@ -76,7 +73,7 @@ changes, so every change goes through the same steps:
 - **The safety gate holds.** It asks before sending a
   message or email, deleting, purchases and payments, and entering
   credentials. No answer within 60 s means no, a client with no screen
-  answers no unless told otherwise, and Space or Return asks when Freefall
+  answers no unless told otherwise, and Space or Return asks when Windhover
   cannot tell what it would press. Quitting an app or closing a window or
   tab asks even with confirmations off. Details: [SECURITY.md](SECURITY.md).
 
