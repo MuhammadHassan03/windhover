@@ -1107,6 +1107,7 @@ async def _run_async(args, cfg: Config) -> int:
         out(
             f"result: {result.status} after {result.turns} turn(s), {result.commands} command(s)"
             + (f": {result.summary}" if result.summary else "")
+            + (" (not checked on screen: the local decider cannot see it)" if result.unchecked else "")
             + (f" [{result.error}]" if result.error else "")
         )
     print(

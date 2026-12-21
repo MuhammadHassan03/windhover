@@ -44,6 +44,7 @@ from ..commands import (
 )
 from ..decide import base as dq
 from ..decide.base import Decider
+from ..decide.local import LocalDecider
 from ..elements import DEFAULT_ELEMENT_BUDGET, ElementTable, element_key
 from ..open_links import SCHEME
 from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply
@@ -347,6 +348,7 @@ class RunResult:
     timings: list[ActionTiming] = field(default_factory=list)
     error: str | None = None
     verified_p: float | None = None  # step_done probability when the model said done
+    unchecked: bool = False  # done as the model said: the offline decider cannot look at the screen
     # status "error": the provider's name ("openai:gpt-6-luna") when the model
     # call itself failed (bad key, rate limit, network, a reply that could not
     # be read); "" for any other failure.
@@ -425,6 +427,7 @@ class Brain:
         # no done is judged from, a frame that arrived before the hold.
         self.frames_held = frames_held
         self._verify_held: str | None = None  # why the last done check was not judged
+        self._cannot_verify = False  # the last done check had no way to judge the screen (offline decider)
         self.frame_ready = frame_ready
         # Reads and activates the frontmost app (act/focus.py); the CLI sets
         # it in live mode. None: keyboard lines are never refocused.
@@ -2396,6 +2399,7 @@ class Brain:
             self.feedback.append(f"You wrote done, but {why}. Check the screen and continue, or say what went wrong.")
             return 0.0
         self._verify_held = None
+        self._cannot_verify = False
         if self._frames_held_now() and (why := await self._wait_frames()) is not None:
             self.print(f"done not judged: the app is holding screen frames ({why})")
             self._verify_held = why
@@ -2409,6 +2413,7 @@ class Brain:
             images=[frame],
         )
         if not answers or answers[0].probability is None:
+            self._cannot_verify = bool(answers) and answers[0].backend == LocalDecider.name
             return None
         p = answers[0].probability
         self.print(f"step_done p={p:.2f} ({answers[0].backend}, {answers[0].latency_ms:.0f} ms)")
@@ -2619,7 +2624,10 @@ class Brain:
                     break
                 p = await self._verify_done(summary) if self.cfg.verify_done else None
                 result.verified_p = p
-                if self.cfg.verify_done and not self.cfg.dry_run and p is None:
+                # The offline decider never judges the screen, so a fully local
+                # task ends as the model says, marked as not checked.
+                result.unchecked = self.cfg.verify_done and p is None and self._cannot_verify
+                if self.cfg.verify_done and not self.cfg.dry_run and p is None and not result.unchecked:
                     # The action may have succeeded. A missing verdict is no reason to repeat it.
                     result.status, result.summary = "unverified", summary
                     result.error = (
@@ -2671,6 +2679,7 @@ class Brain:
         self._log(
             "run_done",
             status=result.status,
+            unchecked=result.unchecked,
             summary=result.summary,
             turns=turn,
             commands=result.commands,

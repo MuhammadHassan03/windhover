@@ -545,3 +545,19 @@ def test_a_change_stamped_with_the_dispatch_time_still_counts_as_a_change():
     _screen_moves_after_each_action(brain)
     result = asyncio.run(brain.run("submit the form"))
     assert result.status == "done" and result.turns == 1 and len(provider.calls) == 1
+
+
+def test_a_local_task_ends_done_but_says_it_was_not_checked():
+    # The offline decider cannot see the screen: its old 0.5 passed the
+    # threshold and read as "verified".
+    from freefall.decide.local import LocalDecider
+
+    brain, provider, _, _ = make(['done "saved"\n'], decider=LocalDecider(), dry_run=False)
+    result = asyncio.run(brain.run("t"))
+    assert (result.status, result.verified_p, result.unchecked) == ("done", None, True)
+    assert len(provider.calls) == 1  # neither a failure nor another turn
+
+
+def test_a_checked_task_is_not_marked_unchecked():
+    result = asyncio.run(make(['done "ok"\n'])[0].run("t"))
+    assert result.status == "done" and result.verified_p == 0.9 and not result.unchecked

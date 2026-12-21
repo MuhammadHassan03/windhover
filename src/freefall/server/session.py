@@ -251,6 +251,9 @@ def failure_note(result, message: str) -> str:
     return message
 
 
+# Added to the History note of a task the offline decider let end as done.
+NOT_CHECKED = "not checked on screen: no decision model is set up"
+
 # How long stop waits for cancelled Live tools to send their "stopped" reply.
 LIVE_TOOL_STOP_WAIT_S = 2.0
 
@@ -1346,7 +1349,8 @@ class Session:
             # "asked": the model put a question to the user (spoken as a say
             # line); the user answers with a new request. Not a failure.
             if result.status in ("done", "asked"):
-                self.tasks.note(result.summary or result.status, t.id)
+                note = result.summary or result.status
+                self.tasks.note(f"{note} ({NOT_CHECKED})" if result.unchecked else note, t.id)
                 if result.status == "asked":
                     self.asked.add(t.id)
                 if getattr(b, "recording", None) is not None:

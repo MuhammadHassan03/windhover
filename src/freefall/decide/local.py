@@ -239,6 +239,8 @@ class LocalDecider:
                     a.probability = 0.85 if imperative(text) else 0.3
                 elif q.name == "needs_replan":
                     a.probability = 0.1
+                elif q.name == "step_done":
+                    pass  # it cannot see the screen: no verdict, not a coin toss that passes
                 else:
                     a.probability = 0.5
             elif q.kind == "choice":
