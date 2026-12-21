@@ -49,9 +49,9 @@ pub fn disclosure(a: &Args) -> String {
         None => "your full screen (display 1)".into(),
     };
     format!(
-        "Freefall is sharing {what} with the brain at {} until this run ends. \
+        "Windhover is sharing {what} with the brain at {} until this run ends. \
          Windows draws a yellow border around what is shared. Press Esc twice to stop everything. \
-         Esc twice may not reach Freefall while a window running as administrator has focus; \
+         Esc twice may not reach Windhover while a window running as administrator has focus; \
          click another window first, or close this terminal to stop.",
         a.brain
     )
@@ -200,7 +200,7 @@ mod tests {
         let refused = "cannot reach the brain: connection refused (os error 10061)".to_string();
         let explained = explain(refused.clone());
         assert!(explained.starts_with(&refused));
-        assert!(explained.contains("freefall-brain.cmd"), "{explained}");
+        assert!(explained.contains("windhover-brain.cmd"), "{explained}");
         assert!(explained.contains("--port"), "{explained}");
         let other = "handshake failed: bad response".to_string();
         assert_eq!(explain(other.clone()), other);

@@ -304,7 +304,7 @@ def write_lock(root: Path = ROOT, target: str = "macos") -> None:
     log(f"wrote {lock_file.relative_to(root)} ({len(pins)} packages with hashes)")
 
 
-def check_report(report: dict, pins: dict[str, str], project: str = "freefall") -> list[dict]:
+def check_report(report: dict, pins: dict[str, str], project: str = "windhover") -> list[dict]:
     """Every distribution pip installed must be an exact pin (or the brain
     itself). Returns name, version and archive hash for the manifest."""
     rows, bad = [], []

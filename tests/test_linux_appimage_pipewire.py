@@ -30,7 +30,7 @@ CLIENT = '#!/bin/sh\ntouch "$TEST_DIR/client.started"\n'
 def appdir(tmp_path):
     (tmp_path / "AppRun").write_text(APP_RUN.read_text())
     (tmp_path / "AppRun").chmod(0o755)
-    for name, text in (("python/bin/python3", PYTHON), ("usr/bin/freefall-linux", CLIENT)):
+    for name, text in (("python/bin/python3", PYTHON), ("usr/bin/windhover-linux", CLIENT)):
         path = tmp_path / name
         path.parent.mkdir(parents=True)
         path.write_text(text)

@@ -107,9 +107,9 @@ def _notes_problem(path: Path) -> str:
     try:
         data = json.loads(text)
     except ValueError:
-        return "is not valid JSON (fix or delete it, or run: freefall notes clear)"
+        return "is not valid JSON (fix or delete it, or run: windhover notes clear)"
     if not isinstance(data, dict) or not isinstance(data.get("apps"), dict):
-        return "has no apps table (fix or delete it, or run: freefall notes clear)"
+        return "has no apps table (fix or delete it, or run: windhover notes clear)"
     return ""
 
 

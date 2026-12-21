@@ -166,6 +166,8 @@ mod tests {
     /// Python's `starts_freefall_agent` answers "deny" for these.
     const DENY: &[&str] = &[
         "freefall run --live --yes-live --text hi",
+        "windhover run --live --yes-live --text hi",
+        r#"& "D:\Program Files\Windhover\windhover.exe" run --live --yes-live --text hi"#,
         r#"freefall run --live --yes-live --max-turns 3 --text "open Notepad and type: hello""#,
         "freefall run --li --yes --text hi",
         "python -m freefall run --live --no-c --text hi",
@@ -202,6 +204,8 @@ mod tests {
     /// shell starts a command (prose, Markdown code, after a wrapper).
     const CONFIRM: &[&str] = &[
         "freefall run --live --text hi",
+        "windhover run --live --text hi",
+        "uvx windhover serve",
         "freefall run --text hi",
         "uvx freefall serve",
         "freefall serve --port 8765",

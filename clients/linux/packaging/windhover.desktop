@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Freefall
+Name=Windhover
 Comment=Open-source computer-use agent: full screen by default, Private mode for one app
-Exec=freefall
-Icon=freefall
+Exec=windhover
+Icon=windhover
 Terminal=true
 Categories=Utility;

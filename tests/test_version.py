@@ -35,7 +35,7 @@ def test_the_client_crates_and_their_lock_entries_carry_it():
 
 
 def test_the_mac_app_carries_it():
-    plist = ROOT / "app" / "Resources" / "Freefall-Info.plist"
+    plist = ROOT / "app" / "Resources" / "Windhover-Info.plist"
     if not plist.exists():
         pytest.skip("no Mac app in this tree")
     assert plistlib.loads(plist.read_bytes())["CFBundleShortVersionString"] == VERSION
@@ -60,7 +60,7 @@ def test_the_msi_build_defaults_to_it():
 
 def test_the_msi_check_example_names_it():
     script = (ROOT / "clients" / "windows" / "packaging" / "check-msi.ps1").read_text(encoding="utf-8")
-    assert re.findall(r"out/Freefall-(\d+\.\d+\.\d+)-x64\.msi", script) == [VERSION]
+    assert re.findall(r"out/Windhover-(\d+\.\d+\.\d+)-x64\.msi", script) == [VERSION]
 
 
 def test_the_release_workflow_refuses_a_tag_for_another_version():

@@ -33,6 +33,8 @@ from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connect
         ("scroll down a bit", "scroll", dict(dy=120)),
         ("scroll up a lot", "scroll", dict(dy=-960)),
         ("please scroll down.", "scroll", dict(dy=360)),
+        ("hey Windhover, scroll down", "scroll", dict(dy=360)),
+        ("Freefall, scroll down", "scroll", dict(dy=360)),
         ("Scroll down a full page", "scroll", dict(pages=1.0, dy=0)),
         ("scroll down a page", "scroll", dict(pages=1.0)),
         ("scroll up one whole screen", "scroll", dict(pages=-1.0)),

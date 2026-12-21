@@ -408,7 +408,7 @@ def test_cli_hints_when_macos_shows_the_app_under_another_name(cli, monkeypatch)
     monkeypatch.setattr(cli_module, "_running_apps", lambda: [("Mail.app", "Courrier"), ("Safari.app", "Safari")])
     code, out, err = cli("add", "Mail", MAIL_NOTE)
     assert code == 0 and out == "Mail: 1 of 5 notes\n"
-    assert 'macOS shows this app as "Courrier"' in err and 'freefall notes add "Courrier"' in err
+    assert 'macOS shows this app as "Courrier"' in err and 'windhover notes add "Courrier"' in err
     assert cli("add", "Safari", "Use private windows")[2] == ""  # shown as typed: no hint
     assert cli("add", "Courrier", MAIL_NOTE)[2] == ""
 

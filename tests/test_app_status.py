@@ -182,6 +182,6 @@ def test_app_and_terminal_ready_offer_both(monkeypatch, capsys, tmp_path):
 
 
 def test_all_good_line():
-    assert cli.all_good_line(False, True).startswith("All good. Try a safe dry run: freefall run")
+    assert cli.all_good_line(False, True).startswith("All good. Try a safe dry run: windhover run")
     assert "freefall run" not in cli.all_good_line(True, False)
     assert cli.all_good_line(True, True).endswith(cli.CLI_TRY)

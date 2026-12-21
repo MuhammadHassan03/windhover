@@ -96,11 +96,11 @@ async def wav_chunks(
 
 
 async def mic_chunks(rate: int = 16000, chunk_ms: int = CHUNK_MS) -> AsyncIterator[tuple[bytes, int]]:
-    """Live microphone via sounddevice (pip install 'freefall[voice]')."""
+    """Live microphone via sounddevice (pip install -e '.[voice]')."""
     try:
         import sounddevice as sd
     except ImportError as exc:  # pragma: no cover - optional
-        raise RuntimeError("live mic needs the voice extra: pip install 'freefall[voice]'") from exc
+        raise RuntimeError("live mic needs the voice extra: pip install -e '.[voice]'") from exc
     loop = asyncio.get_running_loop()
     q: asyncio.Queue[bytes] = asyncio.Queue()
 

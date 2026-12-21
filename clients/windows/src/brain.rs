@@ -27,19 +27,19 @@ pub const START_WAIT: Duration = Duration::from_secs(60);
 const KEEP_LINES: usize = 200;
 
 /// The bundled brain's Python for the client at `exe`:
-/// `<install>\bin\freefall-windows.exe` -> `<install>\brain\python\python.exe`.
+/// `<install>\bin\windhover-windows.exe` -> `<install>\brain\python\python.exe`.
 /// None outside an install (a cargo build, a copied binary).
 pub fn bundled_python(exe: &Path) -> Option<PathBuf> {
     let python = exe.parent()?.parent()?.join("brain").join("python").join("python.exe");
     python.is_file().then_some(python)
 }
 
-/// The brain command `freefall-brain.cmd` runs, on `addr`.
+/// The brain command `windhover-brain.cmd` runs, on `addr`.
 /// `token`: the owner token the brain proves to this client.
 pub fn command(python: &Path, addr: SocketAddr, token: &str) -> Command {
     let mut cmd = Command::new(python);
     // -I: isolated, so user site-packages, PYTHONPATH and PYTHONUSERBASE
-    // cannot load code into the brain (as freefall-brain.cmd).
+    // cannot load code into the brain (as windhover-brain.cmd).
     cmd.args(["-I", "-B", "-m", "freefall.cli", "serve", "--host"])
         .arg(addr.ip().to_string())
         .arg("--port")
@@ -257,9 +257,9 @@ pub fn ensure_with(url: &str, exe: &Path, wait: Duration, launcher: Option<Strin
 
 /// The hint added to "cannot reach the brain" when this client did not
 /// start one (no bundled brain next to it, or a brain that stopped).
-pub const START_HINT: &str = "Start the brain first: run freefall-brain.cmd in another terminal and leave it open, \
-     or start Freefall from the Start menu. If you pass --brain with another port, give the brain the same port \
-     (freefall-brain.cmd --port N).";
+pub const START_HINT: &str = "Start the brain first: run windhover-brain.cmd in another terminal and leave it open, \
+     or start Windhover from the Start menu. If you pass --brain with another port, give the brain the same port \
+     (windhover-brain.cmd --port N).";
 
 #[cfg(test)]
 mod tests {
@@ -276,11 +276,11 @@ mod tests {
         let python = root.join("brain").join("python");
         std::fs::create_dir_all(&python).unwrap();
         std::fs::create_dir_all(root.join("bin")).unwrap();
-        let exe = root.join("bin").join("freefall-windows.exe");
+        let exe = root.join("bin").join("windhover-windows.exe");
         assert_eq!(bundled_python(&exe), None, "no python.exe yet");
         std::fs::write(python.join("python.exe"), b"").unwrap();
         assert_eq!(bundled_python(&exe), Some(python.join("python.exe")));
-        assert_eq!(bundled_python(Path::new("freefall-windows.exe")), None);
+        assert_eq!(bundled_python(Path::new("windhover-windows.exe")), None);
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn nothing_starts_outside_an_install_or_when_a_brain_listens() {
-        let exe = Path::new("freefall-windows.exe");
+        let exe = Path::new("windhover-windows.exe");
         let addr = free_addr();
         assert!(
             ensure(&format!("ws://{addr}/v1/session"), exe, START_WAIT)
@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn a_launcher_token_is_used_only_while_its_brain_listens() {
-        let exe = Path::new("freefall-windows.exe");
+        let exe = Path::new("windhover-windows.exe");
         let token = Some("a".repeat(64));
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("ws://{}/v1/session", listener.local_addr().unwrap());

@@ -52,7 +52,7 @@ def appdir(tmp_path):
     python = f'case "$*" in {brain_case} {token_case} *) {command} probe ;; esac'
     for name, script in (
         ("python/bin/python3", python),
-        ("usr/bin/freefall-linux", f'{command} client "$@"'),
+        ("usr/bin/windhover-linux", f'{command} client "$@"'),
     ):
         path = tmp_path / name
         path.parent.mkdir(parents=True)

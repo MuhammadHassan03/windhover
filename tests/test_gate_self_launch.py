@@ -24,6 +24,8 @@ TERMINAL = 'text area "Terminal"'
 
 DENY = [
     "freefall run --live --yes-live --text hi",
+    "windhover run --live --yes-live --text hi",  # this fork's command
+    r'& "D:\Program Files\Windhover\windhover.exe" run --live --yes-live --text hi',
     'freefall run --live --yes-live --max-turns 3 --text "open Notepad and type: hello"',
     "freefall run --li --yes --text hi",  # argparse prefixes: live, yes-live
     "python -m freefall run --live --no-c --text hi",
@@ -54,6 +56,8 @@ DENY = [
 
 CONFIRM = [
     "freefall run --live --text hi",
+    "windhover run --live --text hi",
+    "uvx windhover serve",
     "freefall run --text hi",
     "uvx freefall serve",
     "freefall serve --port 8765",

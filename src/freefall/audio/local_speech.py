@@ -35,14 +35,14 @@ CHUNK = 1 << 20
 
 
 UNSUPPORTED = (
-    "On-device speech needs Python 3.12 or 3.13; Freefall runs on "
-    f"{sys.version_info[0]}.{sys.version_info[1]} here. Install Python 3.13, delete the .venv folder in the Freefall folder, then run: make app"
+    "On-device speech needs Python 3.12 or 3.13; Windhover runs on "
+    f"{sys.version_info[0]}.{sys.version_info[1]} here. Install Python 3.13, delete the .venv folder in the Windhover folder, then run: make app"
 )
 
 
 NO_RUNTIME = (
     "On-device speech is not part of this brain (the local-stt extra). Freefall.dmg includes it; "
-    "for a source install with Python 3.12 or 3.13, run in the Freefall folder: make app"
+    "for a source install with Python 3.12 or 3.13, run in the Windhover folder: make app"
 )
 
 
@@ -210,7 +210,7 @@ def runtime_available() -> bool:
 
 def problem(spec: str) -> str | None:
     """Why this model cannot run now and what to do about it, or None."""
-    fix = f"Download it in Settings > Voice, or run: freefall speech-model install {spec}"
+    fix = f"Download it in Settings > Voice, or run: windhover speech-model install {spec}"
     if not python_supported():
         return UNSUPPORTED
     if not runtime_available():

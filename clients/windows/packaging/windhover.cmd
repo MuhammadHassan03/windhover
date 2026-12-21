@@ -1,15 +1,15 @@
 @echo off
-rem Freefall (the Start menu entry): start the bundled brain in its own window
+rem Windhover (the Start menu entry): start the bundled brain in its own window
 rem unless one already answers, then ask for tasks and run each one with the
 rem Windows client in its default mode, dry-run: nothing is clicked or typed.
 rem No program of its own: cmd.exe runs this, and the brain runs through
-rem freefall-brain.cmd (python.exe -I -B).
+rem windhover-brain.cmd (python.exe -I -B).
 setlocal EnableExtensions DisableDelayedExpansion
-title Freefall
+title Windhover
 set "HERE=%~dp0"
-set "CLIENT=%HERE%bin\freefall-windows.exe"
+set "CLIENT=%HERE%bin\windhover-windows.exe"
 
-echo Windows preview: Freefall plans each task and shows what it would do.
+echo Windows preview: Windhover plans each task and shows what it would do.
 echo It does not click or type yet.
 echo.
 
@@ -28,13 +28,13 @@ if not exist "%CLIENT%" goto no_client
 "%CLIENT%" --fake >nul 2>&1
 set "CODE=%errorlevel%"
 if "%CODE%"=="0" goto ready
-rem 3: another Freefall's brain answers and serves only the Freefall that
+rem 3: another Windhover's brain answers and serves only the Windhover that
 rem started it. A second brain could not get the port: say so instead.
 if "%CODE%"=="3" goto other_freefall
 if not "%CODE%"=="1" goto client_failed
 rem No brain answers: start one, but only when its files are there. A brain
 rem that already answers needs none of them.
-set "MISSING=%HERE%freefall-brain.cmd"
+set "MISSING=%HERE%windhover-brain.cmd"
 if not exist "%MISSING%" goto missing
 set "MISSING=%HERE%brain\python\python.exe"
 if not exist "%MISSING%" goto missing
@@ -46,47 +46,47 @@ rem Mac app). The check below waits for that proof, not for any reply.
 for /f "delims=" %%t in ('call "%MISSING%" -I -B -c "import secrets; print(secrets.token_hex(32))"') do set "FREEFALL_OWNER_TOKEN=%%t"
 if not defined FREEFALL_OWNER_TOKEN goto no_token
 set "FREEFALL_OWNER_BRAIN=ws://127.0.0.1:8765/v1/session"
-echo Starting the Freefall brain in its own window...
+echo Starting the Windhover brain in its own window...
 rem --only-named-hosted: a key in the environment alone never picks a hosted
 rem safety checker or speech-to-text (as the client's own brain start).
-start "Freefall brain" /min "%HERE%freefall-brain.cmd" --only-named-hosted
+start "Windhover brain" /min "%HERE%windhover-brain.cmd" --only-named-hosted
 for /l %%i in (1,1,60) do (
   timeout /t 1 /nobreak >nul
   "%CLIENT%" --fake >nul 2>&1 && goto ready
 )
-echo The brain did not answer within a minute. Open the "Freefall brain"
+echo The brain did not answer within a minute. Open the "Windhover brain"
 echo window on the taskbar to see why.
 pause
 exit /b 1
 
 :other_freefall
-echo Freefall is already running: its brain serves only the Freefall that
-echo started it. Close the "Freefall brain" window on the taskbar (and the
-echo other Freefall window), then start Freefall again.
+echo Windhover is already running: its brain serves only the Windhover that
+echo started it. Close the "Windhover brain" window on the taskbar (and the
+echo other Windhover window), then start Windhover again.
 goto stop
 
 :no_token
-echo Freefall cannot start its brain: the bundled Python made no owner token:
+echo Windhover cannot start its brain: the bundled Python made no owner token:
 echo   "%MISSING%"
-echo Reinstall Freefall to put it back.
+echo Reinstall Windhover to put it back.
 goto stop
 
 :no_client
-echo Freefall cannot start: the Windows client is missing:
+echo Windhover cannot start: the Windows client is missing:
 echo   "%CLIENT%"
-echo Reinstall Freefall to put it back.
+echo Reinstall Windhover to put it back.
 goto stop
 
 :client_failed
-echo Freefall cannot start: the Windows client exited with code %CODE%:
+echo Windhover cannot start: the Windows client exited with code %CODE%:
 echo   "%CLIENT%"
-echo Run that file in a terminal to see the error, or reinstall Freefall.
+echo Run that file in a terminal to see the error, or reinstall Windhover.
 goto stop
 
 :missing
-echo Freefall cannot start its brain: this file is missing:
+echo Windhover cannot start its brain: this file is missing:
 echo   "%MISSING%"
-echo Reinstall Freefall to put it back.
+echo Reinstall Windhover to put it back.
 goto stop
 
 :stop
@@ -94,13 +94,13 @@ pause
 exit /b 1
 
 :ready
-echo Freefall is ready. Esc twice stops a task.
+echo Windhover is ready. Esc twice stops a task.
 echo The brain keeps running in its own window; close that window to stop it.
 echo.
 
 :ask
 set "TASK="
-set /p "TASK=What should Freefall do? "
+set /p "TASK=What should Windhover do? "
 if not defined TASK goto ask
 rem Delayed expansion keeps & | < > ^ in the task as text; quotes are dropped
 rem so the task stays one argument.
