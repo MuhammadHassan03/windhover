@@ -508,7 +508,6 @@ class Session:
         await self.emit("computer.label.updated", label=self.status)
         if self.warming is None and split_spec(self.cfg.provider)[0] in WARM_VENDORS:
             self.warming = asyncio.create_task(self.warm_provider())
-        self.warm_connections()
 
     async def warm_provider(self):
         """Get the configured planner ready while the user is still speaking:
@@ -527,7 +526,12 @@ class Session:
         """Open the HTTPS connections the next request will use (speech to
         text, planner, decider) while the user is still talking, so it skips
         the TCP and TLS handshake. Only services this config uses and holds a
-        key for; one HEAD per host with no key and no content (_http.warm)."""
+        key for; one HEAD per host with no key and no content (_http.warm).
+
+        Called for the session's first frame, when push to talk starts and
+        when a task starts, never at session.create: a client asks the user to
+        accept these recipients after that and before its first frame, and
+        nothing reaches them before the yes."""
         if self.net_warming is not None and not self.net_warming.done():
             return
         try:
@@ -616,6 +620,8 @@ class Session:
         if self.cfg.ring_size:
             self._validated_jpeg = (payload, w, h)
         prev = self.ring.newest()
+        if prev is None:
+            self.warm_connections()  # the user accepted the recipients: frames flow
         meta = {"client_ts": ts, "display": self.display}
         if self._frame_generation:
             meta["hold_generation"] = self._frame_generation if self.frames_held is None else -1
@@ -1176,6 +1182,8 @@ class Session:
         if not routine and user and self.private_capture and "routines" in self.capabilities and not b.cfg.guide:
             b.recording = Recording(t.title, self.target_app)
         self.job = asyncio.create_task(self.plan(b, t, routine))
+        if not routine and provider is None and decider is None:
+            self.warm_connections()  # after a pause: the first risk check skips the handshake too
         return self.describe(t)
 
     def note_frames_held(self, reason):

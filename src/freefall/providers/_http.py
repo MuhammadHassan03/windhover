@@ -37,6 +37,8 @@ USER_AGENT = "freefall/0.1"
 # handshake (median 1,373 -> 1,040 ms per OpenRouter call after a pause).
 KEEPALIVE_S = 90.0
 WARM_TIMEOUT = httpx.Timeout(5.0)
+# How long to read on after a stream's last event for the end of the HTTP body.
+DRAIN_S = 0.1
 
 # base URL -> (event loop, pooled client). An httpx.AsyncClient belongs to
 # the loop that first used it (its pool holds loop-owned sockets and locks),
@@ -92,6 +94,20 @@ async def warm(base_url: str) -> None:
         pass
 
 
+async def drain(lines: AsyncIterator[str]) -> None:
+    """Read a stream to its end after the event that ends the reply. HTTP/1.1
+    can only reuse a connection whose body was read completely: stopping at
+    [DONE] closed it, so every planner turn paid a new TCP and TLS handshake.
+    The end normally arrives with the last event; a server that holds the
+    stream open costs at most DRAIN_S and its connection, as before."""
+    try:
+        async with asyncio.timeout(DRAIN_S):
+            async for _ in lines:
+                pass
+    except (TimeoutError, httpx.HTTPError):
+        pass
+
+
 async def aclose_all() -> None:
     """Close this loop's pooled clients. Clients from another loop cannot be
     closed safely from here; they are dropped and reclaimed by the GC."""
@@ -124,10 +140,10 @@ def _safe_error_text(body: bytes, limit: int = 400) -> str:
     return redact_provider_text(text)[:limit]
 
 
-async def _sse_data(resp: httpx.Response) -> AsyncIterator[str | None]:
+async def _sse_data(resp: httpx.Response, lines: AsyncIterator[str]) -> AsyncIterator[str | None]:
     """Mark event boundaries with None, including a missing final blank line."""
-    saw_data = False
-    async for line in resp.aiter_lines():
+    saw_data = done = False
+    async for line in lines:
         if not line:
             yield None
         elif line.startswith("data:"):
@@ -136,12 +152,15 @@ async def _sse_data(resp: httpx.Response) -> AsyncIterator[str | None]:
                 continue
             saw_data = True
             if data == "[DONE]":
+                done = True
                 break
             yield data
     if not saw_data:
         kind = resp.headers.get("content-type", "").split(";")[0] or "no content type"
         raise ProviderError(f"{resp.url.host} sent no stream events (reply type {kind})")
     yield None
+    if done:
+        await drain(lines)
 
 
 def model_not_found_hint(model_spec: str) -> str:
@@ -163,9 +182,12 @@ async def sse_json(
     timing: StreamTiming | None = None,
     base_url: str = "",
     model_spec: str = "",
+    last_type: str = "",
 ) -> AsyncIterator[dict[str, Any]]:
     """POST `payload` and yield each SSE `data:` JSON object as it arrives.
-    `model_spec` ("ollama:qwen2.5vl:7b") is named when the server answers 404."""
+    `model_spec` ("ollama:qwen2.5vl:7b") is named when the server answers 404.
+    `last_type`: the `type` of the event that ends this vendor's reply, for
+    one that sends no [DONE]; nothing after it is read as an event."""
     c = client(base_url or _origin(url))
     async with c.stream("POST", url, headers=headers, json=payload) as resp:
         if timing:
@@ -181,7 +203,8 @@ async def sse_json(
                 retry_after=parse_retry_after(resp.headers.get("retry-after")),
             )
         pending: list[str] = []
-        async for data in _sse_data(resp):
+        resp_lines = resp.aiter_lines()
+        async for data in _sse_data(resp, resp_lines):
             if data is None:
                 if not pending:
                     continue
@@ -202,6 +225,9 @@ async def sse_json(
                 continue
             if isinstance(event, dict):
                 yield event
+                if last_type and event.get("type") == last_type:
+                    await drain(resp_lines)
+                    return
 
 
 async def post_json(

@@ -2,15 +2,21 @@
 and which hosts a session warms (Session._warm_connections)."""
 
 import asyncio
+from io import BytesIO
 from types import SimpleNamespace
 
 import httpx
 import pytest
+from PIL import Image
 
 from freefall.config import Config
 from freefall.providers import _http
 from freefall.providers._http import warm as real_warm
-from freefall.server.session import Session
+from freefall.providers.anthropic import AnthropicProvider
+from freefall.providers.base import Message
+from freefall.providers.openai_compatible import OpenAICompatibleProvider
+from freefall.providers.openai_responses import OpenAIResponses
+from freefall.server.session import HEADER, Session
 
 URL = "https://openrouter.ai/api/v1"
 
@@ -108,3 +114,103 @@ def test_session_warms_a_structured_deciders_provider_and_speech_host(monkeypatc
         stt="openai:gpt-4o-mini-transcribe",
     )
     assert got == ["https://api.openai.com/v1", URL]
+
+
+SSE_HEAD = b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\n"
+
+
+async def _connections_for(make, events: bytes, *, ends: bool, calls: int = 3) -> tuple[int, list[str]]:
+    """Run `calls` streams against a real loopback HTTP/1.1 server; returns
+    how many connections it saw and the text of each reply."""
+    seen = 0
+
+    async def serve(reader, writer):
+        nonlocal seen
+        seen += 1
+        try:
+            while head := await reader.readuntil(b"\r\n\r\n"):
+                n = next(int(h.split(b":")[1]) for h in head.lower().split(b"\r\n") if h.startswith(b"content-length"))
+                await reader.readexactly(n)
+                writer.write(SSE_HEAD + b"%x\r\n" % len(events) + events + b"\r\n" + (b"0\r\n\r\n" if ends else b""))
+                await writer.drain()
+        except (asyncio.IncompleteReadError, ConnectionError):
+            pass
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    provider = make(f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/v1")
+    texts = []
+    try:
+        for _ in range(calls):
+            texts.append("".join([t async for t in provider.stream([Message("user", "hi")])]))
+    finally:
+        await _http.aclose_all()
+        server.close()
+    return seen, texts
+
+
+def _responses(url):
+    p = OpenAIResponses("m")
+    p.api_key, p.base_url = "k", url
+    return p
+
+
+def _chat(url):
+    return OpenAICompatibleProvider("m", "k", url)
+
+
+def _anthropic(url):
+    return AnthropicProvider("m", "k", url)
+
+
+RESPONSES = (
+    b'data: {"type":"response.output_text.delta","delta":"ok"}\n\n'
+    b'data: {"type":"response.completed","response":{}}\n\n'
+)
+CHAT = b'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n'
+MESSAGES = (
+    b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"ok"}}\n\n'
+    b'data: {"type":"message_stop"}\n\n'
+)
+STREAMS = pytest.mark.parametrize(
+    "make,events",
+    [(_responses, RESPONSES), (_chat, CHAT), (_anthropic, MESSAGES)],
+    ids=["responses", "chat", "anthropic"],
+)
+
+
+@STREAMS
+def test_consecutive_streams_share_one_connection(make, events):
+    assert asyncio.run(_connections_for(make, events, ends=True)) == (1, ["ok"] * 3)
+
+
+@STREAMS
+def test_a_stream_the_server_never_ends_still_finishes_the_reply(make, events):
+    async def go():
+        t = asyncio.get_running_loop().time()
+        got = await _connections_for(make, events, ends=False, calls=2)
+        return got, asyncio.get_running_loop().time() - t
+
+    (seen, texts), took = asyncio.run(go())
+    assert (seen, texts) == (2, ["ok"] * 2)
+    assert took < 3
+
+
+def test_nothing_is_warmed_before_the_first_frame(monkeypatch):
+    """session.create comes before the user accepts the recipients; the
+    client's first frame comes after."""
+    warmed = []
+    monkeypatch.setattr(Session, "warm_connections", lambda self: warmed.append(1))
+
+    async def go():
+        s = Session(Config(provider="fake:demo", decider="fake", stt="fake", log_sessions=False))
+        await s.create({"modes": ["dry-run"], "mode": "dry-run"})
+        assert warmed == []
+        buf = BytesIO()
+        Image.new("RGB", (64, 48)).save(buf, "JPEG")
+        for seq in (1, 2):
+            s.media(HEADER.pack(1, float(seq), seq) + buf.getvalue())
+        assert warmed == [1]
+
+    asyncio.run(go())

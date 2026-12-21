@@ -53,6 +53,7 @@ class AnthropicProvider:
         if not self._key:
             raise ProviderError("no Anthropic API key (set ANTHROPIC_API_KEY)")
         self.timing = StreamTiming()
+        stopped = False
         headers = {"x-api-key": self._key, "anthropic-version": API_VERSION, "content-type": "application/json"}
         payload = build_payload(self.model, messages, images, max_tokens)
         async for ev in sse_json(
@@ -62,6 +63,7 @@ class AnthropicProvider:
             timing=self.timing,
             base_url=self.base_url,
             model_spec=self.name,
+            last_type="message_stop",
         ):
             kind = ev.get("type")
             if kind == "content_block_delta":
@@ -87,7 +89,9 @@ class AnthropicProvider:
                 raise ProviderError(f"Anthropic error: {ev.get('error', {}).get('type', 'unknown')}")
             elif kind == "message_stop":
                 self.timing.mark_done()
-                return
+                stopped = True  # sse_json ends here, once the connection can be reused
+        if stopped:
+            return
         raise ProviderError("Anthropic stream ended before message_stop")
 
 
