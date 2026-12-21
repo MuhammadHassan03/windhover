@@ -2,6 +2,10 @@
 //! that only the target's windows are pasted on (Private mode), downscaling
 //! and JPEG. Pure, so it is tested on any OS.
 
+use freefall_client_core::backend::Frame;
+use freefall_client_core::changes::Differ;
+use freefall_client_core::privacy::TargetBinding;
+
 /// How one pixel is laid out in the source image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PixelFormat {
@@ -166,16 +170,26 @@ impl Canvas {
     }
 
     pub fn jpeg(&self, quality: u8) -> Result<Vec<u8>, String> {
-        let (w, h) = (u16::try_from(self.width), u16::try_from(self.height));
-        let (Ok(w), Ok(h)) = (w, h) else {
-            return Err("frame too large for JPEG".into());
-        };
-        let mut out = Vec::new();
-        jpeg_encoder::Encoder::new(&mut out, quality)
-            .encode(&self.rgb, w, h, jpeg_encoder::ColorType::Rgb)
-            .map_err(|e| format!("jpeg: {e}"))?;
-        Ok(out)
+        encode(&self.rgb, self.width, self.height, quality)
     }
+}
+
+fn encode(rgb: &[u8], width: u32, height: u32, quality: u8) -> Result<Vec<u8>, String> {
+    let (Ok(w), Ok(h)) = (u16::try_from(width), u16::try_from(height)) else {
+        return Err("frame too large for JPEG".into());
+    };
+    let mut out = Vec::new();
+    jpeg_encoder::Encoder::new(&mut out, quality)
+        .encode(rgb, w, h, jpeg_encoder::ColorType::Rgb)
+        .map_err(|e| format!("jpeg: {e}"))?;
+    Ok(out)
+}
+
+/// The frame to send for a captured `canvas`: scaled to the width cap,
+/// compared with the last one, and encoded when it changed.
+pub fn frame(differ: &mut Differ, canvas: Canvas, owner: Option<TargetBinding>) -> Result<Frame, String> {
+    let Canvas { width, height, rgb } = canvas.fit_width(frame_width());
+    differ.frame([width, height], rgb, owner, |rgb| encode(rgb, width, height, JPEG_QUALITY))
 }
 
 /// Global points `[x, y, w, h]` to canvas pixels for a canvas showing `region`.

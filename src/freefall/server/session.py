@@ -256,6 +256,11 @@ LIVE_TOOL_STOP_WAIT_S = 2.0
 # Longest push to talk transcribed (24 kHz PCM16 in the buffer); also DeepSeek's cap.
 MAX_TALK_S = 120
 
+# A caret-shaped change in frame pixels, and how long one that blinked is
+# remembered (Windows blinks every 0.53 s, up to 1.2 s when set to slow).
+CARET_MAX_W, CARET_MAX_H = 4, 96
+CARET_REPEAT_S = 5.0
+
 
 class Session:
     def __init__(self, cfg, ws=None, task_ids=None):
@@ -266,6 +271,7 @@ class Session:
         self.clock = SessionClock()
         self.ring = FrameRing(cfg.ring_size)
         self._validated_jpeg: tuple[bytes, int, int] | None = None
+        self.carets: list[tuple[float, int, int, int]] = []  # recent caret-shaped changes (shows_change)
         # task_ids: the brain's counter, shared by every session (Hub), so an
         # id is never reused after a reconnect (public #1039).
         self.tasks = TaskStore(next_id=task_ids)
@@ -637,6 +643,38 @@ class Session:
             seq=seq,
         )
 
+    def shows_change(self, f) -> bool:
+        """Whether a client frame shows a reaction of the screen, from the
+        area the client compared on raw pixels (`changed_rect`). A blinking
+        caret changes the JPEG, but it is not "the click worked"; a check mark
+        a few pixels wide is.
+
+        False for `[]`, and for a caret-shaped area that already changed in the
+        same place in the last CARET_REPEAT_S. The first one counts: a caret
+        appearing in a field is how a click there shows. True whenever this
+        cannot tell: no area, a frame missing in between (the client compared
+        with one this brain never kept), a window more or less, another size."""
+        rect = f.meta.get("changed_rect")
+        prev = self.ring.before(f)
+        if (
+            prev is None
+            or not isinstance(rect, list)
+            or f.meta.get("windows") != prev.meta.get("windows")
+            or (f.width, f.height) != (prev.width, prev.height)
+        ):
+            return True
+        if not rect:
+            return False
+        if len(rect) != 4 or not all(type(v) is int for v in rect):
+            return True
+        x, y, w, h = rect
+        if not (w <= CARET_MAX_W and h <= CARET_MAX_H and h >= 2 * w):
+            return True
+        seen = [c for c in self.carets if f.t - c[0] <= CARET_REPEAT_S]
+        repeat = any(abs(x - cx) <= 2 and abs(y - cy) <= 2 and abs(h - ch) <= 2 for _, cx, cy, ch in seen)
+        self.carets = [*seen, (f.t, x, y, h)][-8:]
+        return not repeat
+
     def guard_tripped(self):
         return self.frame_guard is not None and bool(self.frame_guard.tripped)
 
@@ -799,6 +837,8 @@ class Session:
                         # The JPEG comes first: until this arrives, _settle
                         # cannot tell whether the frame says when it was captured.
                         f.meta["meta_received"] = True
+                        if f.changed and not self.shows_change(f):
+                            self.ring.retract(f)
                 # Readers wake on a push; this frame may only match now that
                 # its capture time is known (_settle, ring.shows_after).
                 self.ring.notify()

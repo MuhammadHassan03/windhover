@@ -322,6 +322,62 @@ pub fn log_lines(prefix: &str, log: impl IntoIterator<Item = String>) -> Vec<Str
         .collect()
 }
 
+/// Time between two looks at the screen while a task runs, and otherwise.
+const LOOK: Duration = Duration::from_millis(125);
+const LOOK_IDLE: Duration = Duration::from_secs(1);
+/// The first look after commands were acknowledged: an app needs a few display
+/// frames to show what they did.
+const LOOK_AFTER_ACTION: Duration = Duration::from_millis(60);
+/// An unchanged screen is sent this often, so the brain knows it still holds.
+const HEARTBEAT: Duration = Duration::from_secs(1);
+/// Messages from the brain go before a look that is due, for at most this long.
+const LOOK_WAITS: Duration = Duration::from_millis(250);
+
+/// When the next look at the screen is due.
+#[derive(Default)]
+struct Pace {
+    /// When the last look ended and how long it took.
+    looked: Duration,
+    took: Duration,
+    acted: Option<Duration>,
+    sent: Duration,
+}
+
+impl Pace {
+    /// A slow capture (a big accessibility tree) is spread out, so commands and
+    /// Esc never wait for captures more than about a quarter of the time. Never
+    /// slower than one look a second.
+    fn due(&self, busy: bool) -> Duration {
+        let every = if busy {
+            self.took.saturating_mul(3).clamp(LOOK, LOOK_IDLE)
+        } else {
+            LOOK_IDLE
+        };
+        let due = self.looked.saturating_add(every);
+        self.acted
+            .map_or(due, |at| due.min(at.saturating_add(LOOK_AFTER_ACTION)))
+    }
+
+    /// Whether to look now. `quiet`: no message was waiting.
+    fn look(&self, now: Duration, busy: bool, quiet: bool) -> bool {
+        let due = self.due(busy);
+        now >= due && (quiet || now - due >= LOOK_WAITS)
+    }
+
+    fn heartbeat(&self, now: Duration) -> bool {
+        now.saturating_sub(self.sent) >= HEARTBEAT
+    }
+
+    fn looked(&mut self, from: Duration, to: Duration, sent: bool) {
+        self.looked = to;
+        self.took = to.saturating_sub(from);
+        self.acted = None;
+        if sent {
+            self.sent = to;
+        }
+    }
+}
+
 /// Answer the brain until the task ends. `Ok` when it is done or the user
 /// pressed Esc twice (their own stop, reported as a line); an error when the
 /// brain stopped it or `budget` ran out. Polls take the remaining budget, so a
@@ -331,9 +387,10 @@ fn wait_for_task<T: Transport>(
     budget: Duration,
     mut elapsed: impl FnMut() -> Duration,
 ) -> Result<(), String> {
-    let mut last_frame = Duration::ZERO;
+    let mut pace = Pace::default();
     loop {
-        let remaining = budget.saturating_sub(elapsed());
+        let start = elapsed();
+        let remaining = budget.saturating_sub(start);
         if remaining.is_zero() {
             break;
         }
@@ -341,7 +398,9 @@ fn wait_for_task<T: Transport>(
         if c.stopped() {
             return Ok(());
         }
-        let event = c.pump(remaining.min(Duration::from_millis(100)))?;
+        let until_look = pace.due(c.busy()).saturating_sub(start).max(Duration::from_millis(1));
+        let event = c.pump(remaining.min(Duration::from_millis(100)).min(until_look))?;
+        let quiet = event.is_none();
         if c.stopped() {
             return Ok(()); // Esc twice while a batch ran
         }
@@ -362,9 +421,12 @@ fn wait_for_task<T: Transport>(
         if now >= budget {
             break;
         }
-        if now.saturating_sub(last_frame) >= Duration::from_secs(1) {
-            c.capture_once()?;
-            last_frame = elapsed();
+        if c.take_acted() {
+            pace.acted.get_or_insert(now);
+        }
+        if pace.look(now, c.busy(), quiet) {
+            let sent = c.capture(pace.heartbeat(now))?;
+            pace.looked(now, elapsed(), sent);
         }
     }
     Err(TASK_TIMEOUT.into())
@@ -373,6 +435,29 @@ fn wait_for_task<T: Transport>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn looks_are_frequent_in_a_task_soon_after_an_action_and_rare_when_idle() {
+        let ms = Duration::from_millis;
+        let mut p = Pace::default();
+        p.looked(ms(1000), ms(1010), true);
+        assert_eq!((p.due(true), p.due(false)), (ms(1135), ms(2010)));
+        assert!(!p.look(ms(1134), true, true) && p.look(ms(1135), true, true));
+        // Messages first, but not for ever.
+        assert!(!p.look(ms(1200), true, false) && p.look(ms(1385), true, false));
+        p.acted = Some(ms(1020));
+        assert_eq!((p.due(true), p.due(false)), (ms(1080), ms(1080)));
+        p.acted = Some(ms(1130));
+        assert_eq!(p.due(true), ms(1135), "an action never delays a look");
+        // Slow captures leave time for commands, down to one a second.
+        p.looked(ms(2000), ms(2200), false);
+        assert_eq!(p.due(true), ms(2800));
+        p.looked(ms(3000), ms(5000), false);
+        assert_eq!(p.due(true), ms(6000));
+        assert!(p.acted.is_none());
+        // Looks that sent nothing do not postpone the heartbeat.
+        assert!(p.heartbeat(ms(2010)) && !p.heartbeat(ms(2009)));
+    }
 
     #[test]
     fn log_lines_prefix_each_line_and_count_repeats() {

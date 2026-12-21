@@ -23,6 +23,8 @@ class FrameRing:
         # Counts frames marked changed. Unlike last_changed_t it never ties
         # with a clock reading taken just before (coarse clocks on Windows).
         self.changes = 0
+        # Seqs of frames counted there whose metadata then said nothing changed.
+        self._retracted: deque[int] = deque(maxlen=1024)
 
     def push(self, frame: Frame, *, seq: int | None = None) -> Frame:
         with self._lock:
@@ -35,6 +37,27 @@ class FrameRing:
             waiters = self._take_waiters()
         self._wake(waiters)
         return frame
+
+    def retract(self, frame: Frame) -> None:
+        """`frame` was counted as changed when its pixels arrived; its metadata
+        says the screen did not change. `changes` stays monotonic, so a count
+        taken in between still compares (retracted_after)."""
+        with self._lock:
+            if not frame.changed:
+                return
+            frame.changed = False
+            self._retracted.append(frame.seq)
+            self.last_changed_t = next((f.t for f in reversed(self._frames) if f.changed), None)
+
+    def retracted_after(self, seq: int) -> int:
+        with self._lock:
+            return sum(1 for s in self._retracted if s > seq)
+
+    def before(self, frame: Frame) -> Frame | None:
+        """The kept frame the client sent right before `frame`; None when it
+        is gone or was never kept (a dropped frame leaves a gap in the seqs)."""
+        with self._lock:
+            return next((f for f in self._frames if f.seq == frame.seq - 1), None)
 
     def notify(self) -> None:
         """Wake readers after a kept frame changed in place (its metadata arrived

@@ -12,6 +12,7 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use freefall_client_core::backend::{Capture, Frame, Input};
+use freefall_client_core::changes::Differ;
 use freefall_client_core::plan::PlannedEvent;
 use freefall_client_core::privacy::{CapturePlan, TargetBinding, WindowInfo};
 use freefall_client_core::protocol::{DisplayInfo, Mode};
@@ -316,6 +317,7 @@ pub struct PortalCapture {
     frames: Box<dyn FrameSource>,
     /// Private mode: the app instance the user picked the window for.
     target: Option<TargetBinding>,
+    differ: Differ,
 }
 
 impl PortalCapture {
@@ -324,6 +326,7 @@ impl PortalCapture {
             session,
             frames,
             target,
+            differ: Differ::default(),
         }
     }
 
@@ -391,13 +394,7 @@ impl Capture for PortalCapture {
             (true, Some(t)) if self.session.stream.source_type == Some(portal::SOURCE_WINDOW) => Some(t),
             (true, _) => return Err("Private mode without a window stream".into()),
         };
-        let canvas = canvas.fit_width(pixels::frame_width());
-        Ok(Frame {
-            jpeg: canvas.jpeg(pixels::JPEG_QUALITY)?,
-            width: canvas.width,
-            height: canvas.height,
-            owner,
-        })
+        pixels::frame(&mut self.differ, canvas, owner)
     }
 }
 

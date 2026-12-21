@@ -183,15 +183,16 @@ fn resize(src: Bgra, w: u32, h: u32) -> Bgra {
 }
 
 /// 24-bit BGR rows (GUID_WICPixelFormat24bppBGR), each padded to 4 bytes.
-/// Returns the stride and the buffer.
-pub fn to_bgr24(src: &Bgra) -> (u32, Vec<u8>) {
-    let stride = (src.width as usize * 3).div_ceil(4) * 4;
-    let mut out = vec![0u8; stride * src.height as usize];
-    for y in 0..src.height as usize {
-        for x in 0..src.width as usize {
-            let s = (y * src.width as usize + x) * 4;
+/// `data` is packed BGRA. Returns the stride and the buffer.
+pub fn to_bgr24(width: u32, height: u32, data: &[u8]) -> (u32, Vec<u8>) {
+    let (width, height) = (width as usize, height as usize);
+    let stride = (width * 3).div_ceil(4) * 4;
+    let mut out = vec![0u8; stride * height];
+    for y in 0..height {
+        for x in 0..width {
+            let s = (y * width + x) * 4;
             let d = y * stride + x * 3;
-            out[d..d + 3].copy_from_slice(&src.data[s..s + 3]);
+            out[d..d + 3].copy_from_slice(&data[s..s + 3]);
         }
     }
     (stride as u32, out)
@@ -592,7 +593,7 @@ mod tests {
 
     #[test]
     fn bgr24_rows_are_padded_to_four_bytes() {
-        let (stride, buf) = to_bgr24(&solid(3, 2, [1, 2, 3]));
+        let (stride, buf) = to_bgr24(3, 2, &solid(3, 2, [1, 2, 3]).data);
         assert_eq!(stride, 12);
         assert_eq!(&buf[..9], &[1, 2, 3, 1, 2, 3, 1, 2, 3]);
         assert_eq!(buf.len(), 24);

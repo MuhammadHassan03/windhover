@@ -14,6 +14,9 @@ pub struct Frame {
     /// The process the pixels came from: Some(binding) for a Private-mode
     /// frame built only from that process's windows, None for full screen.
     pub owner: Option<TargetBinding>,
+    /// Where the pixels differ from the last grab, `[x, y, w, h]` in frame
+    /// pixels; empty when nowhere (`changes::Differ`). None: not compared.
+    pub changed_rect: Option<Vec<i64>>,
 }
 
 pub trait Capture {

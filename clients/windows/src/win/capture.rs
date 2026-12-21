@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use freefall_client_core::backend::{Capture, Frame};
+use freefall_client_core::changes::Differ;
 use freefall_client_core::privacy::{CapturePlan, TargetBinding, WindowInfo};
 use freefall_client_core::protocol::DisplayInfo;
 use windows::Graphics::Capture::{Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
@@ -253,6 +254,7 @@ pub struct WinCapture {
     streams: HashMap<isize, Stream>,
     /// Private mode: the bound app instance. None: full screen only.
     target: Option<TargetBinding>,
+    differ: Differ,
 }
 
 impl WinCapture {
@@ -277,6 +279,7 @@ impl WinCapture {
             monitors,
             streams: HashMap::new(),
             target,
+            differ: Differ::default(),
         })
     }
 
@@ -331,14 +334,11 @@ impl WinCapture {
         self.streams.get_mut(&hwnd).unwrap().latest(d3d)
     }
 
-    fn encode(&self, img: Bgra, owner: Option<TargetBinding>) -> Result<Frame, String> {
-        let img = frame::fit(img, frame::MAX_EDGE);
-        Ok(Frame {
-            jpeg: self.jpeg.encode(&img)?,
-            width: img.width,
-            height: img.height,
-            owner,
-        })
+    fn encode(&mut self, img: Bgra, owner: Option<TargetBinding>) -> Result<Frame, String> {
+        let Bgra { width, height, data } = frame::fit(img, frame::MAX_EDGE);
+        let jpeg = &self.jpeg;
+        self.differ
+            .frame([width, height], data, owner, |data| jpeg.encode(width, height, data))
     }
 }
 

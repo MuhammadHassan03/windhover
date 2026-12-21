@@ -115,6 +115,102 @@ fn frames_say_they_were_captured_after_the_inputs_before_them() {
 }
 
 #[test]
+fn an_unchanged_screen_is_sent_as_a_heartbeat_only() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, true);
+    let mut meta = |c: &mut Client<MemTransport>, heartbeat| {
+        let sent = c.capture(heartbeat).unwrap();
+        let mut meta = None;
+        while sent && meta.is_none() {
+            let (kind, data) = brain.next();
+            meta = (kind == ev::FRAME_META).then_some(data);
+        }
+        while !brain.idle() {}
+        meta.map(|m| (m["seq"].clone(), m.get("changed_rect").cloned()))
+    };
+    assert_eq!(meta(&mut c, false), Some((json!(1), None)), "nothing to compare with");
+    assert_eq!(meta(&mut c, false), None);
+    assert_eq!(h.ax_reads.borrow().len(), 1, "no element table for it either");
+    assert_eq!(meta(&mut c, true), Some((json!(2), Some(json!([])))));
+    h.changes.borrow_mut().push_back(vec![40, 50, 13, 13]);
+    // The numbers have no gap: the brain compares each frame with the one before.
+    assert_eq!(meta(&mut c, false), Some((json!(3), Some(json!([40, 50, 13, 13])))));
+    assert_eq!(*h.grabs.borrow(), 4);
+}
+
+#[test]
+fn a_window_that_moved_is_sent_even_when_it_looks_the_same() {
+    use freefall_client_core::backend::{Capture, Frame};
+    use freefall_client_core::privacy::{CapturePlan, WindowInfo};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    struct Dragged(fakes::FakeCapture, Rc<Cell<f64>>);
+
+    impl Capture for Dragged {
+        fn displays(&self) -> Vec<DisplayInfo> {
+            self.0.displays()
+        }
+        fn display_bounds(&self, display: u32) -> Option<[f64; 4]> {
+            self.0.display_bounds(display)
+        }
+        fn windows(&self) -> Vec<WindowInfo> {
+            vec![WindowInfo {
+                owner: APP,
+                rect: [self.1.get(), 100.0, 400.0, 300.0],
+                on_screen: true,
+            }]
+        }
+        fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String> {
+            self.0.grab(display, plan)
+        }
+    }
+
+    let x = Rc::new(Cell::new(100.0));
+    let (client_end, brain_end) = mem_pair();
+    let mut brain = Brain(brain_end);
+    brain.say("session.created", json!({"session": "s_1", "brain": "test"}));
+    let (mut backends, _h) = fakes::backends(Some(APP));
+    let capture = fakes::FakeCapture {
+        owner: Some(APP),
+        ..Default::default()
+    };
+    backends.capture = Box::new(Dragged(capture, x.clone()));
+    let mut cfg = ClientConfig::new("freefall-test/0.1");
+    cfg.scope = CaptureScope::Private {
+        display: 1,
+        binding: APP,
+        name: "FixtureApp".into(),
+    };
+    let mut c = Client::new(cfg, client_end, backends);
+    c.start(T).unwrap();
+    assert!(c.capture(false).unwrap());
+    assert!(!c.capture(false).unwrap());
+    while !brain.idle() {}
+    x.set(300.0);
+    assert!(c.capture(false).unwrap(), "its pixels now map to other coordinates");
+    brain.expect("media");
+    assert_eq!(brain.expect(ev::FRAME_META).get("changed_rect"), None);
+}
+
+#[test]
+fn acknowledged_commands_and_status_labels_set_the_capture_pace() {
+    let (mut c, mut brain, _h) = session(Mode::DryRun, false);
+    assert!(c.busy(), "a request was just sent");
+    c.capture_once().unwrap();
+    while !brain.idle() {}
+    assert!(!c.take_acted());
+    command(&mut brain, &mut c, json!([{"cmd_id": "a", "line": "click 10 20", "frame_seq": 99}]));
+    assert!(!c.take_acted(), "a refused command moves nothing");
+    command(&mut brain, &mut c, json!([{"cmd_id": "b", "line": "click 10 20", "frame_seq": 1}]));
+    assert!(c.take_acted() && !c.take_acted());
+    for (label, busy) in [("Waiting for you", false), ("Working", true), ("Listening", false), ("Thinking", true)] {
+        brain.say("computer.label.updated", json!({"label": label}));
+        c.pump(T).unwrap();
+        assert_eq!(c.busy(), busy, "{label}");
+    }
+}
+
+#[test]
 fn commands_inherit_the_batch_frame_unless_they_name_their_own() {
     let (mut c, mut brain, h) = session(Mode::DryRun, false);
     assert!(c.capture_once().unwrap());

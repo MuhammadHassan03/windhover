@@ -119,6 +119,9 @@ fn refusal_hint(events: &[plan::PlannedEvent]) -> Option<&'static str> {
     }
 }
 
+/// Region, the target's window count, and frame size.
+type View = ([f64; 4], Option<u32>, [u32; 2]);
+
 pub struct Client<T: Transport> {
     pub cfg: ClientConfig,
     t: T,
@@ -128,6 +131,9 @@ pub struct Client<T: Transport> {
     pub session: Option<String>,
     seq: u32,
     frames: VecDeque<(u32, Mapping)>,
+    /// Where the last frame sent was taken and its size: only the same view
+    /// can be "unchanged".
+    view: Option<View>,
     guard: FrameGuard,
     tables: VecDeque<(String, Vec<AxElement>)>,
     last_table: Option<(Vec<AxElement>, [u32; 2])>,
@@ -140,6 +146,10 @@ pub struct Client<T: Transport> {
     /// Results not sent yet.
     finished: Vec<CommandResult>,
     stopped: bool,
+    /// The brain is planning or acting (its status label), so frames matter now.
+    busy: bool,
+    /// Commands were acknowledged since `take_acted`.
+    acted: bool,
     /// The OS user-input monitor (low-level hooks on Windows), polled between
     /// brain messages and before every command, so takeover and Esc twice
     /// fire while a batch runs.
@@ -165,6 +175,7 @@ impl<T: Transport> Client<T> {
             session: None,
             seq: 0,
             frames: VecDeque::new(),
+            view: None,
             guard,
             tables: VecDeque::new(),
             last_table: None,
@@ -174,6 +185,8 @@ impl<T: Transport> Client<T> {
             wake: None,
             finished: Vec::new(),
             stopped: false,
+            busy: true,
+            acted: false,
             monitor: None,
             log: Vec::new(),
             said: Vec::new(),
@@ -185,6 +198,16 @@ impl<T: Transport> Client<T> {
 
     pub fn now(&self) -> f64 {
         self.started.elapsed().as_secs_f64()
+    }
+
+    /// Whether a task is being worked on. True until the brain says otherwise.
+    pub fn busy(&self) -> bool {
+        self.busy
+    }
+
+    /// Whether a command was acknowledged as run since the last call.
+    pub fn take_acted(&mut self) -> bool {
+        std::mem::take(&mut self.acted)
     }
 
     pub fn stopped(&self) -> bool {
@@ -292,6 +315,12 @@ impl<T: Transport> Client<T> {
     /// Capture and send one frame if the scope allows it, then the target's
     /// element table (Private mode). Returns whether a frame was sent.
     pub fn capture_once(&mut self) -> Result<bool, String> {
+        self.capture(true)
+    }
+
+    /// [`capture_once`](Self::capture_once), but without `heartbeat` an
+    /// unchanged screen is not sent (nor its element table read) again.
+    pub fn capture(&mut self, heartbeat: bool) -> Result<bool, String> {
         if self.stopped || self.guard.tripped().is_some() {
             return Ok(false);
         }
@@ -317,9 +346,17 @@ impl<T: Transport> Client<T> {
                 .push(format!("capture stopped: {}", self.guard.tripped().unwrap_or("guard")));
             return Ok(false);
         }
+        let size = [frame.width, frame.height];
+        // The backend compared pixels only. The same picture taken somewhere
+        // else (the window moved) maps to other coordinates: not unchanged.
+        let view = (plan.region, plan.windows, size);
+        let changed_rect = frame.changed_rect.filter(|_| self.view == Some(view));
+        if !heartbeat && changed_rect.as_ref().is_some_and(Vec::is_empty) {
+            return Ok(false);
+        }
+        self.view = Some(view);
         self.seq += 1;
         let seq = self.seq;
-        let size = [frame.width, frame.height];
         self.t
             .send_binary(media::encode(MediaKind::ScreenFrame, self.now(), seq, &frame.jpeg))?;
         let private = plan.keep.is_some();
@@ -329,7 +366,7 @@ impl<T: Transport> Client<T> {
             height: frame.height,
             display,
             scale: frame.width as f64 / plan.region[2],
-            changed_rect: None,
+            changed_rect,
             region: private.then_some(plan.region),
             windows: plan.windows,
             captured: Some(captured),
@@ -418,6 +455,7 @@ impl<T: Transport> Client<T> {
                     self.wake = None;
                     self.release_input();
                 }
+                self.busy = matches!(l.label.as_str(), "Thinking" | "Working");
                 self.labels.push(l.label.clone());
             }
             BrainEvent::Say(s) => self.said.push(s.text.clone()),
@@ -495,6 +533,7 @@ impl<T: Transport> Client<T> {
             return Ok(());
         }
         let results = std::mem::take(&mut self.finished);
+        self.acted |= results.iter().any(|r| r.ok);
         self.results.extend(results.iter().cloned());
         self.send(ev::COMMAND_RESULTS, &CommandResults { results })
     }

@@ -22,6 +22,7 @@ from ..act.events import HeldState, OSEvent
 from ..act.executor import ExecResult, type_refusal
 from ..act.focus import FrontApp, bring_to_front
 from ..act.mapping import Mapping
+from ..capture.ring import META_GRACE_S
 from ..clock import ActionTiming, SessionClock
 from .. import draw
 from ..commands import (
@@ -186,6 +187,11 @@ class BrainConfig:
     # ends verified and that turn's commands never run. None disables it.
     early_done_threshold: float | None = 0.8
     replan_check: bool | None = None  # default: on in live mode only
+    # At most this many needs_replan questions per window (s) in one turn, and
+    # how many of the newest frames each look covers.
+    replan_max_asks: int = 3
+    replan_window_s: float = 3.0
+    replan_scan_frames: int = 32
     replan_min_area: float = 0.02  # changes smaller than this share of the frame never trigger needs_replan
     show_events: bool = True
     # How the planner writes X Y: "auto" (the provider's convention), "pixels"
@@ -2065,26 +2071,43 @@ class Brain:
         right after our own action) triggers a `needs_replan` question."""
         checked_seq = 0
         base = self.ring.newest()  # what the planner was shown
+        pending = False  # a change nobody was asked about yet
+        asked: list[float] = []  # when this turn's last questions were asked
         while True:
             await asyncio.sleep(0.1)
+            # Every changed frame since the last look, not only the newest: a
+            # client that sends several a second can follow a dialog with a
+            # caret blink before this wakes.
+            for f in self.ring.latest(self.cfg.replan_scan_frames):
+                if not f.changed or f.t <= request_t or f.seq <= checked_seq:
+                    continue
+                if self._last_dispatch_t is not None and f.t - self._last_dispatch_t < 1.0:
+                    continue
+                if "client_ts" in f.meta and not f.meta.get("meta_received") and self.clock.now() - f.t < META_GRACE_S:
+                    break  # its changed area is still on the way: next round
+                checked_seq = f.seq
+                if self._small_change(f, base):
+                    continue  # a caret, a counter, the pointer: not a stale plan
+                if self._already_changing(f) and await self._same_elements(f, base):
+                    # The area that changed was already changing (a video, a
+                    # ticker) and accessibility sees nothing new: the plan still
+                    # holds, and no frame goes to a model. A change in a new area
+                    # always gets its frame asked about: a dialog drawn only in
+                    # pixels, a window of another app or a table past its caps
+                    # leaves the table as it was.
+                    self.replans_skipped += 1
+                    self._log("replan_skipped", frame_seq=f.seq, why="same elements, area already changing")
+                    continue
+                pending = True
+            now = asyncio.get_running_loop().time()
+            asked = [t for t in asked if now - t < self.cfg.replan_window_s]
+            if not pending or len(asked) >= self.cfg.replan_max_asks:
+                continue
+            # As many as a client sending one frame a second could cause,
+            # about the newest frame, however fast this one sends.
+            pending = False
+            asked.append(now)
             f = self.ring.newest()
-            if f is None or not f.changed or f.t <= request_t or f.seq <= checked_seq:
-                continue
-            if self._last_dispatch_t is not None and f.t - self._last_dispatch_t < 1.0:
-                continue
-            checked_seq = f.seq
-            if self._small_change(f, base):
-                continue  # a caret, a counter, the pointer: not a stale plan
-            if self._already_changing(f) and await self._same_elements(f, base):
-                # The area that changed was already changing (a video, a
-                # ticker) and accessibility sees nothing new: the plan still
-                # holds, and no frame goes to a model. A change in a new area
-                # always gets its frame asked about: a dialog drawn only in
-                # pixels, a window of another app or a table past its caps
-                # leaves the table as it was.
-                self.replans_skipped += 1
-                self._log("replan_skipped", frame_seq=f.seq, why="same elements, area already changing")
-                continue
             plan = "; ".join(self.confirmed[-6:]) or self.task
             answers = await self._decide(
                 [dq.needs_replan()], text=f"Task: {self.task}\nPlan so far: {plan}", images=[f]
@@ -2211,6 +2234,8 @@ class Brain:
         sent; one captured at the input's own time does."""
         c0 = self._changes_at_mutation
         changes = getattr(self.ring, "changes", 0)
+        if c0 is not None and self._seq_at_mutation is not None:
+            changes -= getattr(self.ring, "retracted_after", lambda _: 0)(self._seq_at_mutation)
         if c0 is None or changes <= c0:
             return False
         if client_t is None or self._seq_at_mutation is None:
