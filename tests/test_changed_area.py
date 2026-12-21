@@ -74,13 +74,18 @@ def test_a_small_control_that_changed_always_counts(client, rect):
     assert [client.frame(rect) for _ in range(3)] == [True] * 3
 
 
-def test_an_empty_area_is_no_change_even_when_the_jpeg_differs(client):
-    assert client.pixels().changed
-    before = client.s.ring.changes
-    client.meta([])
-    f = client.s.ring.newest()
-    assert not f.changed
-    assert client.s.ring.changes == before and client.s.ring.retracted_after(f.seq - 1) == 1
+def test_an_empty_area_never_hides_pixels_that_differ(client):
+    """The Mac app compares a coarse grid: it says [] for a small check mark.
+    Believing it told the model its click had failed, and cost 1.3 s a click."""
+    changes = client.s.ring.changes
+    assert client.frame([])
+    assert client.s.ring.changes == changes + 1 and client.s.ring.retracted_after(0) == 0
+
+
+def test_the_same_picture_again_is_no_change(client):
+    client.jpeg = lambda size=(640, 400), same=client.jpeg(): same
+    client.frame([])
+    assert not client.frame([])
 
 
 @pytest.mark.parametrize("how", [{"skip": 1}, {"windows": 2}, {"size": (640, 420)}, {"rect": None}])

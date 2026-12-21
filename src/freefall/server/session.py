@@ -657,7 +657,11 @@ class Session:
         caret changes the JPEG, but it is not "the click worked"; a check mark
         a few pixels wide is.
 
-        False for `[]`, and for a caret-shaped area that already changed in the
+        Only asked when the pixels differ from the frame before. `[]` then means
+        the client's own check was too coarse to see it (the Mac app compares a
+        grid), so it counts; a client that compares pixels sends the same bytes.
+
+        False for a caret-shaped area that already changed in the
         same place in the last CARET_REPEAT_S. The first one counts: a caret
         appearing in a field is how a click there shows. True whenever this
         cannot tell: no area, a frame missing in between (the client compared
@@ -671,8 +675,6 @@ class Session:
             or (f.width, f.height) != (prev.width, prev.height)
         ):
             return True
-        if not rect:
-            return False
         if len(rect) != 4 or not all(type(v) is int for v in rect):
             return True
         x, y, w, h = rect
