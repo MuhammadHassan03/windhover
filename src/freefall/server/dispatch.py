@@ -384,6 +384,7 @@ RECOVERY_HINTS = {
     "and ask the user to switch to Drive mode.",
 }
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
+MAX_STALE = 5  # stale targets in a row the planner may look at again
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
 
 
@@ -414,6 +415,7 @@ def client_to_session(at, frame):
 class SessionBrain(Brain):
     recording: Recording | None = None
     _recoveries = 0
+    _stale = 0
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
 
     def __init__(self, *args, **kwargs):
@@ -569,7 +571,13 @@ class SessionBrain(Brain):
             ):
                 await self._replan_refused_insert(frame)
             elif error == "stale_target":
-                if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
+                # Nothing was posted: the next turn plans on the new screen,
+                # MAX_STALE times in a row, then an app that never holds still
+                # ends the task instead of using up every turn.
+                self._stale += 1
+                if self._stale > MAX_STALE:
+                    self.killswitch.trigger("the target kept changing before it could be used")
+                elif not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger("no fresh frame")
             elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
                 # The client refused the line and posted nothing: tell the
@@ -581,7 +589,7 @@ class SessionBrain(Brain):
         elif cmd.verb == "note":
             await s.publish_tasks()
         elif cmd.verb in MUTATING:
-            self._recoveries = 0
+            self._recoveries = self._stale = 0
             if self.recording is not None and timing.extra.get("verdict") in ("allow", "confirm"):
                 hit = None
                 if cmd.verb in COORD_VERBS:

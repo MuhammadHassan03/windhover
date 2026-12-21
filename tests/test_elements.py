@@ -585,6 +585,32 @@ def test_windows_refused_insert_checks_the_resized_frame_and_its_table(monkeypat
     asyncio.run(run())
 
 
+def test_a_target_that_never_holds_still_ends_the_task_after_a_bound(monkeypatch):
+    from freefall.server.dispatch import MAX_STALE
+
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: FakeProvider(script=["press #2\n"] * 20))
+
+    async def run():
+        async with client(decider="fake") as (ws, s):
+            await send(ws, "ax.elements", **payload(FIELD, SEARCH))
+            await asyncio.sleep(0.05)
+            await send(ws, "input.text.append", text="press search")
+            for i in range(MAX_STALE + 1):
+                c = (await until(ws, "computer.commands"))["cmds"][0]
+                assert c["line"] == "press #2"
+                await ws.send(frame(18 + i, "red" if i % 2 else "blue"))
+                await send(ws, "ax.elements", **payload(FIELD, SEARCH) | {"frame_seq": 18 + i})
+                await send(
+                    ws,
+                    "computer.command.results",
+                    results=[dict(cmd_id=c["cmd_id"], at=1, ok=False, error="stale_target")],
+                )
+            error = await until(ws, "error")
+            assert "kept changing" in error["message"]
+
+    asyncio.run(run())
+
+
 def test_local_executor_refuses_element_commands():
     from freefall.act.executor import Executor
     from freefall.act.quartz import DryRunBackend
