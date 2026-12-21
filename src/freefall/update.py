@@ -40,10 +40,11 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import urljoin, urlsplit
 
-# The public repo the releases come from. scripts/export_public.py rewrites
-# it to the repo named by --repo-url.
-FEED_REPO = "walidboulanouar/freefall"
-USER_AGENT = "Freefall-update-check"
+# This fork's own repo, never upstream's: a Freefall release must not replace
+# Windhover. update_keys.json holds no key either, so today nothing is asked
+# or fetched at all.
+FEED_REPO = "MuhammadHassan03/windhover"
+USER_AGENT = "Windhover-update-check"
 TIMEOUT = 10.0  # seconds per connect and per read
 MANIFEST_NAME = "freefall-update.json"
 SIGNATURE_NAME = MANIFEST_NAME + ".sig"
@@ -294,7 +295,7 @@ def verify_signature(manifest: bytes, signature_b64: bytes, keys: list[bytes]) -
             return
         except InvalidSignature:
             continue
-    raise UpdateError("The update is not signed by Freefall's update key, so it was refused.")
+    raise UpdateError("The update is not signed by Windhover's update key, so it was refused.")
 
 
 # ---------------------------------------------------------------- manifest
@@ -438,7 +439,7 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         raise UpdateError("GitHub's answer was not readable. Try again later.") from None
     rel = pick_release(releases, current)
     if rel is None:
-        return {"status": "up_to_date", "message": "Freefall is up to date."}
+        return {"status": "up_to_date", "message": "Windhover is up to date."}
     tag = rel["tag_name"]
     manifest_raw = fetch(feed, feed.asset_url(tag, MANIFEST_NAME), MAX_MANIFEST_BYTES, timeout=timeout)
     sig = fetch(feed, feed.asset_url(tag, SIGNATURE_NAME), MAX_SIGNATURE_BYTES, timeout=timeout)
@@ -453,7 +454,7 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         return {
             "status": "no_build",
             "version": m.version,
-            "message": f"Freefall {m.version} has no build for this computer ({platform}).",
+            "message": f"Windhover {m.version} has no build for this computer ({platform}).",
         }
     return Found(m, asset, feed.download_base + f"/{feed.repo}/releases/tag/{tag}")
 
@@ -568,8 +569,8 @@ def cmd_update(args) -> int:
 
 def _sentence(out: dict) -> str:
     if out["status"] == "downloaded":
-        return f"Freefall {out['version']} downloaded and verified: {out['path']}"
-    return f"Freefall {out['version']} is available (you have {out['current']}). Notes: {out['notes_url']}"
+        return f"Windhover {out['version']} downloaded and verified: {out['path']}"
+    return f"Windhover {out['version']} is available (you have {out['current']}). Notes: {out['notes_url']}"
 
 
 def _own_version() -> str:

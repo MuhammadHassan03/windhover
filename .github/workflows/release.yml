@@ -1,9 +1,9 @@
-# On a v* tag: build the downloads whose build scripts are in the tree, then
+# Upstream runs this on a v* tag. It would build the downloads whose build scripts are in the tree, then
 # a DRAFT release with them, SHA256SUMS, an SBOM and build provenance
 # attestations. Never publishes: a maintainer reads the draft and publishes it.
 #   Freefall-macOS.dmg              scripts/build_dmg.sh, checked by scripts/check_dmg.sh
-#   Freefall-linux-x86_64.AppImage  clients/linux/packaging/build-appimage.sh
-#   Freefall-windows-x64.msi        clients/windows/packaging/build-msi.ps1 (bundles the
+#   Windhover-linux-x86_64.AppImage  clients/linux/packaging/build-appimage.sh
+#   Windhover-windows-x64.msi        clients/windows/packaging/build-msi.ps1 (bundles the
 #                                   pinned python.org embeddable Python, signed by the PSF)
 # The DMG is ad-hoc signed and not notarized until five secrets exist in the
 # `release` environment: MACOS_CERT_P12 (base64 of the Developer ID
@@ -14,9 +14,10 @@
 # identity is the one Developer ID Application certificate in the .p12.
 name: Release
 
+# Off in this fork: a tag starts nothing, and even a run started by hand builds
+# but releases nothing unless the repo variable WINDHOVER_RELEASES is "on".
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -195,12 +196,12 @@ jobs:
         run: |
           clients/linux/packaging/build-appimage.sh
           mkdir -p out
-          cp .scratch/appimage/Freefall-x86_64.AppImage out/Freefall-linux-x86_64.AppImage
+          cp .scratch/appimage/Windhover-x86_64.AppImage out/Windhover-linux-x86_64.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: steps.has.outputs.appimage == 'true'
         with:
           name: release-appimage
-          path: out/Freefall-linux-x86_64.AppImage
+          path: out/Windhover-linux-x86_64.AppImage
           if-no-files-found: error
           retention-days: 7
 
@@ -231,23 +232,23 @@ jobs:
           clients/windows/packaging/build-msi.ps1 -HostPython python -Version $version
           # What the package ships: launchers, Start menu entry, PATH, setup
           # pages (the v0.2.0 MSI had none of the first or the last two).
-          python -I scripts/ci/check_msi.py tables "clients/windows/packaging/out/Freefall-$version-x64.msi"
+          python -I scripts/ci/check_msi.py tables "clients/windows/packaging/out/Windhover-$version-x64.msi"
           if ($LASTEXITCODE -ne 0) { throw "the MSI is incomplete (see above)" }
           # Install it on this runner, check what a user sees, and remove it.
-          clients/windows/packaging/check-msi.ps1 -Msi "clients/windows/packaging/out/Freefall-$version-x64.msi" -Version $version
+          clients/windows/packaging/check-msi.ps1 -Msi "clients/windows/packaging/out/Windhover-$version-x64.msi" -Version $version
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          Copy-Item "clients/windows/packaging/out/Freefall-$version-x64.msi" out/Freefall-windows-x64.msi
+          Copy-Item "clients/windows/packaging/out/Windhover-$version-x64.msi" out/Windhover-windows-x64.msi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: release-msi
-          path: out/Freefall-windows-x64.msi
+          path: out/Windhover-windows-x64.msi
           if-no-files-found: error
           retention-days: 7
 
   release:
     name: draft-release
     needs: [version, dmg, appimage, msi]
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && vars.WINDHOVER_RELEASES == 'on' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -310,6 +311,6 @@ jobs:
               gh release upload "$TAG" dist/* --clobber
               if [ -f "$notes" ]; then gh release edit "$TAG" --notes-file "$notes"; fi
               ;;
-            none) gh release create "$TAG" dist/* --draft --verify-tag "${how[@]}" --title "Freefall $TAG" ;;
+            none) gh release create "$TAG" dist/* --draft --verify-tag "${how[@]}" --title "Windhover $TAG" ;;
             *) echo "::error::$TAG is already published; not uploading"; exit 1 ;;
           esac
