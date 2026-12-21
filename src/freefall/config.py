@@ -107,6 +107,8 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         "provider",
         "stt",
         "stt_early",
+        # Asks the model before the talk keys are released: may bill twice.
+        "plan_early",
         # Live mode streams screen frames and the microphone to live_provider,
         # and sends screen crops to the grounder.
         "live_provider",
@@ -268,6 +270,12 @@ class Config:
     # (audio/early.py). "auto": only when speech-to-text stays on this
     # computer; "on": any vendor (a cloud service may be called twice); "off".
     stt_early: str = "auto"
+    # Ask the planner as soon as that early transcript is ready, and use the
+    # reply only if the finished request is exactly the same
+    # (server/ahead.py). Nothing runs before the release. Off: the model may
+    # be billed twice for one request, and it gets the screen and the words
+    # so far before the talk keys are released.
+    plan_early: bool = False
 
     # live mode (README: Live mode)
     live_provider: str = "gemini-live:gemini-live-1"

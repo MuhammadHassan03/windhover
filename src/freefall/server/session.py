@@ -41,6 +41,7 @@ from ..tasks import TaskStore
 from ..tasks.routines import Recording
 from ..elements import ElementStore
 from ..types import Frame
+from .ahead import AheadProvider, PlanAhead
 from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
 from . import routines
 
@@ -322,8 +323,11 @@ class Session:
         self.transcription = None
         # Transcribes push to talk in the pause before the keys are released
         # (audio/early.py); one per recording, handed to listen() at the end.
-        # It only transcribes: nothing is planned or run before the release.
+        # It only transcribes: nothing is run before the release, and nothing
+        # is planned unless plan_early is on (ahead.py).
         self.early = None
+        self.ahead: PlanAhead | None = None
+        self.composing = None  # the task preparing it
         self.warming = None  # the chosen provider getting ready (warm_provider)
         self.net_warming = None  # connections opening for the next request (warm_connections)
         self.display = 0
@@ -688,6 +692,48 @@ class Session:
         if self.early is not None:
             self.early.cancel()
             self.early = None
+        self.drop_ahead()
+
+    def drop_ahead(self):
+        """Throw away the early plan: they went on talking, stopped, or let go."""
+        if self.composing is not None and not self.composing.done():
+            self.composing.cancel()
+        if self.ahead is not None:
+            self.ahead.cancel()
+        self.composing = self.ahead = None
+
+    def plan_ahead(self, text):
+        self.drop_ahead()
+        text = clean_transcript(text)
+        if text and not is_stop(text):
+            self.composing = asyncio.create_task(self._plan_ahead(text))
+
+    async def _plan_ahead(self, text):
+        """Ask the planner for `text` before the talk keys are released. Every
+        reason not to is silent: the request then starts as it always did."""
+        spec = self.cfg.provider
+        try:
+            if (
+                self.turn_busy()
+                or self.live is not None
+                or self.ring.newest() is None
+                or self.frames_held is not None
+                or self.fresh_after is not None
+                or self.frame_hold() is not None
+                or self.guard_tripped()
+                or self.draw_notes  # shown to the model once, by the task itself
+                or scripted(spec)
+                or routines.match(self.routines, text)
+                or self.instant_intent(text) is not None
+            ):
+                return
+            self.require_key(spec)
+            ahead = PlanAhead(text, spec, self.mode, self.tasks.next_id() if self.tasks.next_id else None)
+            if await ahead.compose(self.brain(planning=True), self.tasks):
+                self.ahead = ahead
+                ahead.begin()
+        except Exception as exc:
+            log(f"early plan skipped: {type(exc).__name__}")
 
     def feed_early(self, payload):
         if self.early is None:
@@ -695,6 +741,8 @@ class Session:
                 if not early_enabled(self.cfg):
                     return
                 self.early = EarlyTranscriber(make_stt(self.cfg.stt, self.cfg), 24000)
+                if self.cfg.plan_early:
+                    self.early.on_text, self.early.on_drop = self.plan_ahead, self.drop_ahead
             except Exception:
                 return  # a bad setting or STT: transcribe at release as before
         self.early.feed(payload, self.audio)
@@ -744,6 +792,7 @@ class Session:
             # those are not a request, so nothing is planned for them.
             text = clean_transcript(text)
             if not text:
+                self.drop_ahead()
                 await self.emit("error", code="audio", message="No speech heard")
                 return
             failure = "Speech recognized. Task did not start."
@@ -1176,6 +1225,13 @@ class Session:
             envs = self.cfg.key_envs.get(vendor) or [vendor.upper() + "_API_KEY"]
             raise MissingKey(vendor, envs[0], self.platform)
 
+    def instant_intent(self, text):
+        # Browser shortcuts need the app input goes to: the target, else
+        # the app the client reports in front (None when it does not say).
+        front = self.state.get("frontmost_app")
+        app = self.target_app or (front if isinstance(front, str) else None)
+        return instant.match(text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app)
+
     async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
@@ -1195,13 +1251,7 @@ class Session:
         # A task re-activated from the list or sent to a named provider is
         # always planned by the model.
         if routine is None and key is None and provider is None:
-            # Browser shortcuts need the app input goes to: the target, else
-            # the app the client reports in front (None when it does not say).
-            front = self.state.get("frontmost_app")
-            app = self.target_app or (front if isinstance(front, str) else None)
-            intent = instant.match(
-                text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app
-            )
+            intent = self.instant_intent(text)
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)
@@ -1216,7 +1266,20 @@ class Session:
         except Exception:
             self.mode = previous
             raise
-        t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
+        ahead, self.ahead = self.ahead, None
+        if ahead is not None and not (
+            user and not key and routine is None and provider is None and ahead.fits(text, self.cfg.provider, self.mode)
+        ):
+            ahead.cancel()
+            ahead = None
+        self.drop_ahead()  # one still being prepared is too late
+        if ahead is not None:
+            b.provider = AheadProvider(b.provider, ahead)
+        t = (
+            self.tasks.activate(key)
+            if key
+            else self.tasks.add(text, activate=True, task_id=ahead.task_id if ahead else None)
+        )
         if self.telemetry:
             self.telemetry.event("task_start", task_id=t.id, mode=self.mode)
         if user:

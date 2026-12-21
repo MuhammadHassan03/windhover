@@ -66,13 +66,14 @@ class TaskStore:
     def _row(self, r) -> Task:
         return Task(r[0], r[1], r[2])
 
-    def add(self, title: str, activate: bool = False) -> Task:
+    def add(self, title: str, activate: bool = False, task_id: int | None = None) -> Task:
         now = time.time()
         # The id first: if asking for it fails, nothing has changed yet, and the
         # active task stays active (public #1178 review: a failed id used to
         # leave the active task queued in an open transaction the next write
         # committed).
-        new_id = self.next_id() if self.next_id else None  # None: AUTOINCREMENT
+        # task_id: one already taken from next_id (server/ahead.py).
+        new_id = task_id if task_id is not None else self.next_id() if self.next_id else None  # None: AUTOINCREMENT
         status = "queued"
         with self.db:  # one transaction: both changes, or neither
             if activate or self.active() is None:
