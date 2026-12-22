@@ -83,7 +83,8 @@ def test_an_empty_area_never_hides_pixels_that_differ(client):
 
 
 def test_the_same_picture_again_is_no_change(client):
-    client.jpeg = lambda size=(640, 400), same=client.jpeg(): same
+    same = client.jpeg()
+    client.jpeg = lambda size=(640, 400): same
     client.frame([])
     assert not client.frame([])
 
