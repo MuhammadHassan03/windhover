@@ -34,7 +34,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-UPGRADE_CODE = "{8CE23E8A-4ACA-422D-93C7-FC73103F1D20}"
+# Windhover's own, never Freefall's: installing one must not remove the other.
+UPGRADE_CODE = "{1CD17949-D7D9-4011-A455-8BC6767E20CD}"
 # Paths under the install folder, compared without case.
 REQUIRED_FILES = (
     "windhover.cmd",
@@ -233,7 +234,7 @@ def problems(tables: dict[str, Table]) -> list[str]:
 
     props = {p["Property"]: p["Value"] for p in tables.get("Property", [])}
     if props.get("UpgradeCode", "").upper() != UPGRADE_CODE:
-        out.append(f"UpgradeCode is {props.get('UpgradeCode')!r}, expected {UPGRADE_CODE}: it would not upgrade 0.2.0")
+        out.append(f"UpgradeCode is {props.get('UpgradeCode')!r}, expected {UPGRADE_CODE}: it would not upgrade an earlier Windhover")
     return out
 
 
