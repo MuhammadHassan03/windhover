@@ -180,10 +180,12 @@ def test_another_key_the_busy_loop_handles_late_is_still_a_takeover():
     assert brain.takeovers == 1 and result.status == "stopped"
 
 
-@pytest.mark.parametrize("delay_s", [0.01, 0.03])
+@pytest.mark.parametrize("delay_s", [0.02, 0.03])
 def test_another_key_just_after_the_prompt_still_interrupts_the_line(delay_s):
     # "a" (keycode 0) inside the 0.1 s window is a takeover, not the answer.
-    brain, backend, result = approved_type_line_with_a_key_after_the_prompt(0, delay_s)
+    # Both delays are longer than the 16 ms tick of the Windows clock before Python 3.13.
+    # 0.1 s a chunk: a timer thread that runs late still lands inside the line.
+    brain, backend, result = approved_type_line_with_a_key_after_the_prompt(0, delay_s, pace_s=0.1)
     assert len("".join(e.text for e in backend.posted)) < 45
     assert brain.takeovers == 1 and result.status == "stopped"
 
