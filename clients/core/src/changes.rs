@@ -138,7 +138,10 @@ mod tests {
     fn a_failed_encode_is_not_remembered() {
         let mut d = Differ::default();
         d.frame([20, 10], screen(&[], 3), None, |_| Ok(vec![1])).unwrap();
-        assert!(d.frame([20, 10], screen(&[(1, 1)], 3), None, |_| Err("jpeg".into())).is_err());
+        assert!(
+            d.frame([20, 10], screen(&[(1, 1)], 3), None, |_| Err("jpeg".into()))
+                .is_err()
+        );
         // The change was never sent, so it still counts next time.
         let f = d.frame([20, 10], screen(&[(1, 1)], 3), None, |_| Ok(vec![2])).unwrap();
         assert_eq!((f.jpeg, f.changed_rect), (vec![2], Some(vec![1, 1, 1, 1])));

@@ -189,7 +189,9 @@ fn encode(rgb: &[u8], width: u32, height: u32, quality: u8) -> Result<Vec<u8>, S
 /// compared with the last one, and encoded when it changed.
 pub fn frame(differ: &mut Differ, canvas: Canvas, owner: Option<TargetBinding>) -> Result<Frame, String> {
     let Canvas { width, height, rgb } = canvas.fit_width(frame_width());
-    differ.frame([width, height], rgb, owner, |rgb| encode(rgb, width, height, JPEG_QUALITY))
+    differ.frame([width, height], rgb, owner, |rgb| {
+        encode(rgb, width, height, JPEG_QUALITY)
+    })
 }
 
 /// Global points `[x, y, w, h]` to canvas pixels for a canvas showing `region`.

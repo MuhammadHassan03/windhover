@@ -340,10 +340,6 @@ mod tests {
     use super::*;
     use freefall_client_core::protocol::platform_of;
 
-    fn s(v: &[&str]) -> Vec<String> {
-        v.iter().map(|x| x.to_string()).collect()
-    }
-
     #[test]
     fn the_frame_width_defaults_to_1920_and_follows_the_flag() {
         assert_eq!(pixels::MAX_FRAME_WIDTH, 1920);

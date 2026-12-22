@@ -199,11 +199,24 @@ fn acknowledged_commands_and_status_labels_set_the_capture_pace() {
     c.capture_once().unwrap();
     while !brain.idle() {}
     assert!(!c.take_acted());
-    command(&mut brain, &mut c, json!([{"cmd_id": "a", "line": "click 10 20", "frame_seq": 99}]));
+    command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "a", "line": "click 10 20", "frame_seq": 99}]),
+    );
     assert!(!c.take_acted(), "a refused command moves nothing");
-    command(&mut brain, &mut c, json!([{"cmd_id": "b", "line": "click 10 20", "frame_seq": 1}]));
+    command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "b", "line": "click 10 20", "frame_seq": 1}]),
+    );
     assert!(c.take_acted() && !c.take_acted());
-    for (label, busy) in [("Waiting for you", false), ("Working", true), ("Listening", false), ("Thinking", true)] {
+    for (label, busy) in [
+        ("Waiting for you", false),
+        ("Working", true),
+        ("Listening", false),
+        ("Thinking", true),
+    ] {
         brain.say("computer.label.updated", json!({"label": label}));
         c.pump(T).unwrap();
         assert_eq!(c.busy(), busy, "{label}");

@@ -328,7 +328,10 @@ fn full_screen_capture_sends_the_primary_display() {
     let again = b.capture.grab(1, &plan).unwrap();
     let rect = again.changed_rect.expect("the second frame is compared");
     eprintln!("capture e2e: then changed {rect:?}");
-    assert!(!rect.is_empty() || again.jpeg == f.jpeg, "an unchanged screen reuses its JPEG");
+    assert!(
+        !rect.is_empty() || again.jpeg == f.jpeg,
+        "an unchanged screen reuses its JPEG"
+    );
 }
 
 #[test]
