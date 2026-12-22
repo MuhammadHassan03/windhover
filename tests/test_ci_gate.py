@@ -172,3 +172,10 @@ def test_a_job_key_written_plainly_still_needs_a_timeout(gate, tmp_path, key):
     text = GOOD.replace("  a:\n", key).replace("    timeout-minutes: 5\n", "")
     problems = problems_of(gate, tmp_path, text)
     assert any("job a has no timeout-minutes" in p for p in problems), problems
+
+
+def test_nothing_uses_the_pillow_feature_whose_notice_is_ignored():
+    """`make ci-deps` ignores CVE-2026-137940 because nothing here uses ImageMath."""
+    files = [p for d in ("src", "scripts") for p in (ROOT / d).rglob("*.py")]
+    assert files
+    assert [str(p) for p in files if "ImageMath" in p.read_text(encoding="utf-8")] == []
