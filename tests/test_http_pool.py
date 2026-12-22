@@ -165,8 +165,7 @@ def _anthropic(url):
 
 
 RESPONSES = (
-    b'data: {"type":"response.output_text.delta","delta":"ok"}\n\n'
-    b'data: {"type":"response.completed","response":{}}\n\n'
+    b'data: {"type":"response.output_text.delta","delta":"ok"}\n\ndata: {"type":"response.completed","response":{}}\n\n'
 )
 CHAT = b'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n'
 MESSAGES = (

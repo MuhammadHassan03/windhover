@@ -119,7 +119,9 @@ def _watch(rects, decider, gap=0.03):
 
     async def go():
         brain._last_dispatch_t = None
-        watch = asyncio.create_task(brain._replan_watch(brain.clock.now()))
+        asked_t = brain.clock.now()
+        await asyncio.sleep(0.03)  # before Python 3.13 the Windows clock moves every 16 ms
+        watch = asyncio.create_task(brain._replan_watch(asked_t))
         for rect in rects:
             f = Frame(b"x", 1000, 500, brain.clock.now(), changed=True)
             f.meta["changed_rect"] = rect

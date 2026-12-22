@@ -234,7 +234,9 @@ def problems(tables: dict[str, Table]) -> list[str]:
 
     props = {p["Property"]: p["Value"] for p in tables.get("Property", [])}
     if props.get("UpgradeCode", "").upper() != UPGRADE_CODE:
-        out.append(f"UpgradeCode is {props.get('UpgradeCode')!r}, expected {UPGRADE_CODE}: it would not upgrade an earlier Windhover")
+        out.append(
+            f"UpgradeCode is {props.get('UpgradeCode')!r}, expected {UPGRADE_CODE}: it would not upgrade an earlier Windhover"
+        )
     return out
 
 

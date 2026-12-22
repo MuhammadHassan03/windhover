@@ -31,9 +31,7 @@ except ImportError:  # macOS and Linux: fcntl.flock above
     msvcrt = None
 
 FILE_NAME = "acting.lock"
-MESSAGE = (
-    "Another Windhover or Freefall agent is acting on this computer. Stop it first (Esc twice, or Stop in the app), then try again."
-)
+MESSAGE = "Another Windhover or Freefall agent is acting on this computer. Stop it first (Esc twice, or Stop in the app), then try again."
 
 
 class AgentActing(ValueError):
