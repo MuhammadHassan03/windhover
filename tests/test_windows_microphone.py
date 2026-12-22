@@ -37,7 +37,7 @@ def test_missing_voice_extra_has_install_instructions(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", None)
     _, status, hint = microphone()
     assert status == "not checked"
-    assert "freefall[voice]" in hint
+    assert "pip install -e '.[voice]'" in hint
 
 
 class _BrokenImport:
