@@ -4,6 +4,8 @@ A voice and screen agent for your computer that works with any model. You say or
 
 **Windhover is an independent fork of [Freefall](https://github.com/walidboulanouar/freefall)** by walidboulanouar and contributors, under the same [MIT license](LICENSE). It is not affiliated with, or endorsed by, Freefall or OpenAI. Most of the code is theirs. This fork exists to make it quicker, with free changes only: no paid service is needed beyond the model you pick.
 
+> **Status: early Windows preview.** On Windows 11 it has clicked and typed in Notepad, and finished one simple task there with a real model (Gemini). Harder tasks and other apps are not tested yet. The Linux client compiles but has not been run by this fork, and the Mac app has not been built or tested by it. Start with dry-run, and watch it when you let it act.
+
 ## What this fork changes
 
 - **Screenshots follow the work.** The Windows and Linux clients take one soon after each action and several a second during a task, instead of one a second, and drop back when idle. Unchanged screens are not sent again.
