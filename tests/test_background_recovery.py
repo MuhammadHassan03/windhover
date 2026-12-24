@@ -17,7 +17,7 @@ import asyncio
 
 import pytest
 
-from freefall.brain.prompt import BACKGROUND_HINT, system_prompt
+from freefall.brain.prompt import BACKGROUND_HINT, WINDOWS_BACKGROUND_HINT, system_prompt
 from freefall.decide.fake import FakeDecider
 from freefall.providers.fake import FakeProvider
 from freefall.server.dispatch import CLIPBOARD_NOTICE, MAX_RECOVERIES, RECOVERY_HINTS, recoverable
@@ -111,6 +111,29 @@ def test_background_focus_refusal_reaches_the_planner_with_its_reason(monkeypatc
     feedback = seen[1][1]
     assert "click 10 10 did not run (background_focus)" in feedback
     assert RECOVERY_HINTS["background_focus"] in feedback and "Drive mode" in feedback
+
+
+def test_a_refused_shortcut_lets_the_planner_go_on_and_windows_is_told_up_front(monkeypatch):
+    # Real runs: 5 of 7 edits in Notepad ended at ctrl+a or ctrl+right.
+    as_brain_host(monkeypatch, "windows")
+    seen = []
+    planner(monkeypatch, [["press ctrl+right"], ['done "typed"']], seen)
+
+    async def run():
+        async with client("background", platform="windows") as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="add Ada after the name")
+            first = (await until(ws, "computer.commands"))["cmds"][0]
+            await refuse(ws, first, "background_shortcut: shortcuts with modifiers need drive mode on Windows")
+            last = (await until(ws, "computer.commands"))["cmds"][0]
+            await ack(ws, last)
+            await until(ws, "task.updated", state="done")
+            assert not s.stopped
+
+    asyncio.run(run())
+    assert WINDOWS_BACKGROUND_HINT in seen[0][1] and BACKGROUND_HINT not in seen[0][1]
+    assert RECOVERY_HINTS["background_shortcut"] in seen[1][1]
+    assert recoverable("background_shortcut: x", "drive") is None
 
 
 def test_a_covered_click_lets_the_planner_use_the_element_instead(monkeypatch):

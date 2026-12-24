@@ -147,6 +147,13 @@ fn background(events: &[PlannedEvent], target: TargetBinding) -> Result<&'static
                 };
                 post(h, background::WM_CHAR, unit as usize, 1)?;
             }
+            Msg::SelectAll => {
+                let h = focus_window(target)?;
+                if !background::is_edit_class(&probe::class_name(h)) {
+                    return Err(background::SHORTCUT.into());
+                }
+                post(h, background::EM_SETSEL, 0, -1)?;
+            }
             Msg::Sleep { ms } => std::thread::sleep(Duration::from_millis(ms)),
         }
     }

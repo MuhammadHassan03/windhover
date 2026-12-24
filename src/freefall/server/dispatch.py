@@ -388,6 +388,11 @@ RECOVERY_HINTS = {
     "does. Click it by its position, or type into it with type #N; if it really needs focus, say so with say "
     "and ask the user to switch to Drive mode.",
 }
+RECOVERY_HINTS["background_shortcut"] = (
+    "keyboard shortcuts with ctrl, alt, shift or win do not work in Background mode on Windows, except ctrl+a in a "
+    'standard text box. Do it another way: a menu or button in the app, or type #N "text", which adds text at the end '
+    "of field #N. If only a shortcut can do it, say so with say and ask the user to switch to Drive mode."
+)
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
 MAX_STALE = 5  # stale targets in a row the planner may look at again
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it

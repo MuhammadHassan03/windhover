@@ -7,7 +7,8 @@
 //! Element lines (press #N, type #N, focus #N) do not come here: they go
 //! through UI Automation patterns ([`crate::uia`]), which is the preferred
 //! path. Posted messages do not change the keyboard state, so shortcuts with
-//! modifiers (ctrl+s) are refused here: they need drive mode.
+//! modifiers (ctrl+s) are refused here: they need drive mode. The one exception
+//! is ctrl+a, sent to a standard text box as its own select-all message.
 
 use freefall_client_core::lines::Button;
 use freefall_client_core::plan::PlannedEvent;
@@ -34,11 +35,30 @@ pub const MK_MBUTTON: usize = 0x0010;
 /// coordinates (wheel messages keep screen coordinates, as Windows does).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Msg {
-    Mouse { msg: u32, x: f64, y: f64, wparam: usize },
-    Wheel { msg: u32, x: f64, y: f64, delta: i16 },
-    Key { msg: u32, vk: u16 },
-    Char { unit: u16 },
-    Sleep { ms: u64 },
+    Mouse {
+        msg: u32,
+        x: f64,
+        y: f64,
+        wparam: usize,
+    },
+    Wheel {
+        msg: u32,
+        x: f64,
+        y: f64,
+        delta: i16,
+    },
+    Key {
+        msg: u32,
+        vk: u16,
+    },
+    Char {
+        unit: u16,
+    },
+    /// ctrl+a: EM_SETSEL over the whole text, for a standard text box only.
+    SelectAll,
+    Sleep {
+        ms: u64,
+    },
 }
 
 fn button_msgs(b: Button) -> (u32, u32, usize) {
@@ -64,9 +84,34 @@ const MODIFIER_NAMES: [&str; 12] = [
     "fn",
 ];
 
+pub const EM_SETSEL: u32 = 0x00B1;
+
+/// Refused before anything is sent, so the brain may plan another way.
+pub const SHORTCUT: &str = "background_shortcut: shortcuts with modifiers need drive mode on Windows; nothing was sent";
+
+/// A window class that understands EM_SETSEL: Edit, RichEdit50W,
+/// RichEditD2DPT (Notepad), WindowsForms10.EDIT...
+pub fn is_edit_class(class: &str) -> bool {
+    class.to_ascii_lowercase().contains("edit")
+}
+
+/// The whole line is ctrl+a: both keys down, then both up.
+fn is_select_all(events: &[PlannedEvent]) -> bool {
+    let ctrl = |k: &str| matches!(k.to_ascii_lowercase().as_str(), "control" | "ctrl");
+    matches!(events, [
+        PlannedEvent::KeyDown { key: c1 },
+        PlannedEvent::KeyDown { key: a1 },
+        PlannedEvent::KeyUp { key: a2 },
+        PlannedEvent::KeyUp { key: c2 },
+    ] if ctrl(c1) && ctrl(c2) && a1.eq_ignore_ascii_case("a") && a2.eq_ignore_ascii_case("a"))
+}
+
 /// The messages for planned events. Mouse events need a point first (every
 /// planned click starts with a move); modifier keys are refused.
 pub fn messages(events: &[PlannedEvent]) -> Result<Vec<Msg>, String> {
+    if is_select_all(events) {
+        return Ok(vec![Msg::SelectAll]);
+    }
     let mut out = Vec::new();
     let mut at: Option<(f64, f64)> = None;
     let mut buttons = 0usize;
@@ -108,7 +153,7 @@ pub fn messages(events: &[PlannedEvent]) -> Result<Vec<Msg>, String> {
             }
             PlannedEvent::KeyDown { key } | PlannedEvent::KeyUp { key } => {
                 if MODIFIER_NAMES.contains(&key.to_ascii_lowercase().as_str()) {
-                    return Err("bad_command: shortcuts with modifiers need drive mode on Windows".into());
+                    return Err(SHORTCUT.into());
                 }
                 let vk = match keys::virtual_key(key)? {
                     Vk::Code(vk) => vk,
@@ -251,6 +296,27 @@ mod tests {
             }
         );
         assert_eq!(m[5], Msg::Char { unit: ';' as u16 });
+    }
+
+    #[test]
+    fn only_a_plain_ctrl_a_selects_all() {
+        let press = |keys: &[&str]| -> Vec<PlannedEvent> {
+            let down = keys.iter().map(|k| PlannedEvent::KeyDown { key: k.to_string() });
+            let up = keys.iter().rev().map(|k| PlannedEvent::KeyUp { key: k.to_string() });
+            down.chain(up).collect()
+        };
+        assert_eq!(messages(&press(&["ctrl", "a"])).unwrap(), vec![Msg::SelectAll]);
+        assert_eq!(messages(&press(&["control", "a"])).unwrap(), vec![Msg::SelectAll]);
+        for keys in [
+            &["ctrl", "c"][..],
+            &["alt", "a"],
+            &["ctrl", "shift", "a"],
+            &["ctrl", "right"],
+        ] {
+            assert_eq!(messages(&press(keys)).unwrap_err(), SHORTCUT, "{keys:?}");
+        }
+        assert!(is_edit_class("RichEditD2DPT") && is_edit_class("Edit"));
+        assert!(!is_edit_class("Notepad") && !is_edit_class("Chrome_RenderWidgetHostHWND"));
     }
 
     #[test]

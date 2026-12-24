@@ -146,6 +146,15 @@ BACKGROUND_HINT = (
     "the front), and keys go to it all the same: never open it again to bring it forward."
 )
 
+# The Windows client posts messages to one window: no modifier reaches it.
+WINDOWS_BACKGROUND_HINT = (
+    "Mode: background on Windows. The user keeps their own pointer and keyboard focus. Keyboard shortcuts with ctrl, "
+    "alt, shift or win do not work here, except ctrl+a to select everything in a text box. "
+    'type #N "text" adds text at the end of field #N on its own: do not click, press #N or focus #N first. '
+    "To change or replace text that is already in a field, click inside it by position, press ctrl+a, press delete, "
+    'then write the complete new text with type #N "text". To add to it, only write type #N "text to add".'
+)
+
 GRID_NOTE = "coordinates are on a 0-1000 grid over the attached screenshot: 0 0 is top-left, 1000 1000 bottom-right"
 
 POINT_PROMPT = """
