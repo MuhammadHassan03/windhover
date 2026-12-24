@@ -606,7 +606,7 @@ impl<T: Transport> Client<T> {
                 }
                 if self.cfg.platform.as_deref() == Some("windows")
                     && self.cfg.mode == Mode::Background
-                    && e == "off_target_window"
+                    && (e == "off_target_window" || e.starts_with("covered_target:"))
                     && let Some(hint) = refusal_hint(&events)
                 {
                     self.refusals.push(InputRefusal {

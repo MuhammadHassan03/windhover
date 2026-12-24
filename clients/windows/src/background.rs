@@ -166,9 +166,41 @@ pub fn point_lparam(x: i32, y: i32) -> isize {
     (((y as u16 as u32) << 16) | (x as u16 as u32)) as i32 as isize
 }
 
+/// Refused by `check_points`: nothing was sent, so the brain may plan another way.
+pub const COVERED: &str = "covered_target: that point is not on a visible part of the app; nothing was sent";
+
+/// Every point a line clicks or scrolls at must be on the target's own window
+/// (`on_target`), checked for the whole line before its first message goes out.
+pub fn check_points(msgs: &[Msg], on_target: &dyn Fn(f64, f64) -> bool) -> Result<(), String> {
+    for m in msgs {
+        if let Msg::Mouse { x, y, .. } | Msg::Wheel { x, y, .. } = m
+            && !on_target(*x, *y)
+        {
+            return Err(COVERED.into());
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_point_is_checked_before_the_line_is_sent() {
+        let drag = messages(&[
+            PlannedEvent::MouseMove { x: 10.0, y: 10.0 },
+            PlannedEvent::MouseDown { button: Button::Left },
+            PlannedEvent::MouseMove { x: 90.0, y: 10.0 },
+            PlannedEvent::MouseUp { button: Button::Left },
+        ])
+        .unwrap();
+        assert_eq!(check_points(&drag, &|_, _| true), Ok(()));
+        // Only the far end is covered: the button must not go down at all.
+        assert_eq!(check_points(&drag, &|x, _| x < 50.0), Err(COVERED.into()));
+        let keys = messages(&[PlannedEvent::Unicode { text: "a".into() }]).unwrap();
+        assert_eq!(check_points(&keys, &|_, _| false), Ok(()), "keys have no point");
+    }
 
     #[test]
     fn a_click_is_down_and_up_at_the_planned_point() {

@@ -113,6 +113,31 @@ def test_background_focus_refusal_reaches_the_planner_with_its_reason(monkeypatc
     assert RECOVERY_HINTS["background_focus"] in feedback and "Drive mode" in feedback
 
 
+def test_a_covered_click_lets_the_planner_use_the_element_instead(monkeypatch):
+    # Another window over the click ended the task at once, though the Windows
+    # client can act on a listed element of a covered window. It sends this
+    # error only when it checked every point and posted nothing.
+    as_brain_host(monkeypatch, "windows")
+    seen = []
+    planner(monkeypatch, [["click 10 10"], ['done "typed"']], seen)
+
+    async def run():
+        async with client("background", platform="windows") as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="type Ada into the name field")
+            first = (await until(ws, "computer.commands"))["cmds"][0]
+            await refuse(ws, first, "covered_target: that point is not on a visible part of the app; nothing was sent")
+            last = (await until(ws, "computer.commands"))["cmds"][0]
+            assert last["line"] == 'done "typed"'
+            await ack(ws, last)
+            await until(ws, "task.updated", state="done")
+            assert not s.stopped
+
+    asyncio.run(run())
+    assert "click 10 10 did not run (covered_target)" in seen[1][1]
+    assert RECOVERY_HINTS["covered_target"] in seen[1][1]
+
+
 @pytest.mark.parametrize(
     ("first", "sent"),
     [
@@ -204,7 +229,9 @@ def test_recoverable_table_and_prompts():
     assert recoverable("background_focus: x", "drive") is None  # never in Drive: fail closed
     for mode in ("drive", "guide"):
         assert recoverable("no_target_app", mode) is None
-    for error in ("stale_target", "open_failed", "", None, "deny"):
+    assert recoverable("covered_target: x", "drive") is None
+    # off_target_window can follow a click that was partly sent: never retried.
+    for error in ("stale_target", "open_failed", "off_target_window", "", None, "deny"):
         assert recoverable(error, "background") is None
     # The terminal runner has no open command: its prompt is unchanged.
     assert "cmd+space opens Spotlight" in system_prompt(platform="macos")

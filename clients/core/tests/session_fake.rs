@@ -1107,6 +1107,20 @@ fn background_off_target_window_refusals_get_distinct_local_hints() {
 }
 
 #[test]
+fn a_covered_target_gets_the_pointer_hint_and_reaches_the_brain_as_it_is() {
+    let error = "covered_target: nothing was sent (fake)";
+    let (mut c, mut brain, h) = off_target_session("freefall-windows/0.1", Mode::Background, error);
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "c1", "line": "click 10 10", "frame_seq": 1}]),
+    );
+    assert_eq!(r[0]["error"], error);
+    assert!(c.refusal_hints().next().unwrap().starts_with("c1: Background pointer"));
+    assert!(h.posted.borrow().is_empty());
+}
+
+#[test]
 fn off_target_window_hints_stay_gated_to_exact_windows_background_post_failures() {
     let windows = "freefall-windows/0.1";
     for (client, mode, error) in [

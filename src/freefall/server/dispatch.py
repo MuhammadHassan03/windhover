@@ -379,6 +379,9 @@ RECOVERY_HINTS = {
     "in an app that is already open.",
     "off_target_app": "this session is limited to one app, so another app or a folder cannot be opened. Do the "
     "task inside the shared app, or tell the user with say what you need them to share.",
+    "covered_target": "another window covers that point, or it is outside the app, so nothing was sent. Do not click "
+    "there again. If the element is listed this turn, use it by number: press #N, or type #N with the text (both work "
+    "on a covered window). If it is not listed, tell the user with say to uncover the window.",
     "element_disabled": "that element is disabled right now. Look at the screenshot for what must happen first.",
     "off_target_element": "that element is not in the app you are working in. Use the elements listed this turn.",
     "background_focus": "focusing that element would bring its app to the front, which Background mode never "

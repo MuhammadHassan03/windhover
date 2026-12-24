@@ -85,6 +85,14 @@ fn post(h: HWND, msg: u32, wparam: usize, lparam: isize) -> Result<(), String> {
 
 fn background(events: &[PlannedEvent], target: TargetBinding) -> Result<&'static str, String> {
     let msgs = background::messages(events)?;
+    background::check_points(&msgs, &|x, y| {
+        let at = POINT {
+            x: x.floor() as i32,
+            y: y.floor() as i32,
+        };
+        // SAFETY: a plain query; owned_by checks the result.
+        owned_by(unsafe { WindowFromPoint(at) }, target)
+    })?;
     let mut focus: Option<HWND> = None;
     for m in msgs {
         match m {
