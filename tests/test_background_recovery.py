@@ -23,7 +23,7 @@ from freefall.providers.fake import FakeProvider
 from freefall.server.dispatch import CLIPBOARD_NOTICE, MAX_RECOVERIES, RECOVERY_HINTS, recoverable
 from freefall.server.session import HISTORY_END, HISTORY_START, HISTORY_TTL_S, history_hint
 from brain_host import as_brain_host
-from test_server import ack, client, send, until
+from test_server import ack, client, frame, send, until
 
 import base64
 from io import BytesIO
@@ -134,6 +134,29 @@ def test_a_refused_shortcut_lets_the_planner_go_on_and_windows_is_told_up_front(
     assert WINDOWS_BACKGROUND_HINT in seen[0][1] and BACKGROUND_HINT not in seen[0][1]
     assert RECOVERY_HINTS["background_shortcut"] in seen[1][1]
     assert recoverable("background_shortcut: x", "drive") is None
+
+
+def test_a_slow_answer_for_a_forgotten_frame_looks_again(monkeypatch):
+    # A model that took 35 s clicked on a frame the client had dropped. The
+    # client posts nothing then, so the planner gets the newest screen.
+    as_brain_host(monkeypatch, "windows")
+    seen = []
+    planner(monkeypatch, [["click 10 10"], ['done "typed"']], seen)
+
+    async def run():
+        async with client("background", platform="windows") as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="click the field")
+            first = (await until(ws, "computer.commands"))["cmds"][0]
+            await refuse(ws, first, "no_frame_mapping")
+            await ws.send(frame(99))
+            last = (await until(ws, "computer.commands"))["cmds"][0]
+            assert last["line"] == 'done "typed"'
+            await ack(ws, last)
+            await until(ws, "task.updated", state="done")
+            assert not s.stopped
+
+    asyncio.run(run())
 
 
 def test_a_covered_click_lets_the_planner_use_the_element_instead(monkeypatch):

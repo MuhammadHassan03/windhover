@@ -580,7 +580,10 @@ class SessionBrain(Brain):
                 and self._recoveries < MAX_RECOVERIES
             ):
                 await self._replan_refused_insert(frame)
-            elif error == "stale_target":
+            elif error == "stale_target" or (
+                error == "no_frame_mapping" and s.mode == "background" and s.platform in ("windows", "linux")
+            ):
+                # no_frame_mapping: a slow model answered for a screenshot the client no longer keeps.
                 # Nothing was posted: the next turn plans on the new screen,
                 # MAX_STALE times in a row, then an app that never holds still
                 # ends the task instead of using up every turn.
